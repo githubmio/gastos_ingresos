@@ -1,0 +1,1325 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F5F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121A22" media="(prefers-color-scheme: dark)">
+<title>Cuentas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cuentas">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💶</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<style>
+:root{
+  --bg:#F3F5F2; --surface:#FFFFFF; --surface-2:#E8ECE7; --ink:#14202B; --ink-2:#56636F; --line:#D3DAD3;
+  --gasto:#D2412B; --gasto-soft:#FBE4DF; --ingreso:#0D8455; --ingreso-soft:#DBF2E6;
+  --accent:#24477A; --accent-soft:#DFE7F3; --warn:#B7791F;
+  --f-num:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-ui:"Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --r-s:8px; --r-m:14px; --r-l:22px;
+  color-scheme: light;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#121A22; --surface:#1A242E; --surface-2:#243039; --ink:#ECF1F4; --ink-2:#9BA9B5; --line:#2F3B46;
+  --gasto:#FF7C66; --gasto-soft:#3B2220; --ingreso:#41CF8F; --ingreso-soft:#16301F;
+  --accent:#93B6F2; --accent-soft:#22324A; --warn:#E5B456; color-scheme: dark; } }
+:root[data-theme="dark"]{
+  --bg:#121A22; --surface:#1A242E; --surface-2:#243039; --ink:#ECF1F4; --ink-2:#9BA9B5; --line:#2F3B46;
+  --gasto:#FF7C66; --gasto-soft:#3B2220; --ingreso:#41CF8F; --ingreso-soft:#16301F;
+  --accent:#93B6F2; --accent-soft:#22324A; --warn:#E5B456; color-scheme: dark; }
+*,*::before,*::after{box-sizing:border-box}
+html{height:100%; scroll-padding-top:env(safe-area-inset-top,0px)}
+body::before{content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); z-index:15; background:var(--bg)}
+body{margin:0; min-height:100%; background:var(--bg); color:var(--ink); font:16px/1.45 var(--f-ui); -webkit-tap-highlight-color:transparent; overscroll-behavior-y:contain}
+button,input,select,textarea{font:inherit; color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.num{font-family:var(--f-num); font-variant-numeric:tabular-nums; letter-spacing:-.01em}
+.g{color:var(--gasto)} .i{color:var(--ingreso)}
+.muted{color:var(--ink-2)}
+.hidden{display:none!important}
+main{max-width:760px; margin:0 auto; padding:12px 16px calc(96px + env(safe-area-inset-bottom,0px))}
+h1{font:800 26px/1.1 var(--f-num); margin:6px 0 14px; letter-spacing:-.02em}
+h2{font:700 18px/1.2 var(--f-num); margin:26px 0 10px}
+h3{font:600 15px/1.3 var(--f-ui); margin:0 0 6px}
+.topbar{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px}
+.iconbtn{color:inherit; border:0; background:transparent; width:44px; height:44px; border-radius:50%; display:grid; place-items:center}
+.iconbtn:active{background:var(--surface-2)}
+.iconbtn svg{width:22px; height:22px}
+.sync{white-space:nowrap; display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--ink-2); border:1px solid var(--line); border-radius:999px; padding:4px 10px; background:var(--surface)}
+.sync i{width:8px; height:8px; border-radius:50%; background:var(--ink-2)}
+.sync.ok i{background:var(--ingreso)} .sync.pend i{background:var(--warn)} .sync.err i{background:var(--gasto)}
+
+/* nav */
+nav.tabs{position:fixed; left:0; right:0; bottom:0; background:color-mix(in srgb,var(--surface) 92%,transparent); backdrop-filter:blur(12px); border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom,0px); z-index:20}
+nav.tabs .in{max-width:760px; margin:0 auto; display:grid; grid-template-columns:repeat(4,1fr)}
+nav.tabs a{display:flex; flex-direction:column; align-items:center; gap:2px; padding:9px 0 8px; text-decoration:none; color:var(--ink-2); font-size:12px; font-weight:600}
+nav.tabs a svg{width:24px; height:24px}
+nav.tabs a[aria-current="page"]{color:var(--ink)}
+nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
+
+/* entry */
+.seg{display:grid; grid-template-columns:1fr 1fr; background:var(--surface-2); border-radius:999px; padding:4px; gap:4px}
+.seg button{border:0; border-radius:999px; padding:10px 0; font-weight:700; background:transparent; color:var(--ink-2)}
+.seg button[aria-pressed="true"].bg{background:var(--gasto); color:#fff}
+.seg button[aria-pressed="true"].bi{background:var(--ingreso); color:#fff}
+.amount{display:block; width:100%; border:0; background:transparent; text-align:left; padding:18px 2px 6px}
+.amount .v{font:800 clamp(52px,16vw,84px)/1 var(--f-num); letter-spacing:-.035em; font-variant-numeric:tabular-nums}
+.amount .v small{font-size:.45em; font-weight:700; margin-left:4px}
+.amount .h{font-size:13px; color:var(--ink-2); margin-top:6px; min-height:18px}
+.amount.zero .v{opacity:.35}
+.field{margin-top:16px}
+.field > label, .lbl{display:block; font-size:13px; font-weight:600; color:var(--ink-2); margin-bottom:6px}
+.chips{display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; padding:2px 0 4px; margin:0 -16px; padding-inline:16px; scroll-padding-inline:16px}
+.chips::-webkit-scrollbar{display:none}
+.chips.wrap{flex-wrap:wrap; overflow:visible; margin:0; padding-inline:0}
+.chip{flex:none; border:1.5px solid var(--line); background:var(--surface); border-radius:999px; padding:8px 14px; font-size:15px; font-weight:500; white-space:nowrap; display:inline-flex; align-items:center; gap:7px}
+.chip .dot{width:9px; height:9px; border-radius:50%}
+.chip[aria-pressed="true"]{border-color:var(--ink); background:var(--ink); color:var(--bg)}
+.chip.sm{padding:5px 11px; font-size:13px}
+.row{display:flex; gap:10px; align-items:center}
+.row > *{flex:1}
+input.t, select.t, textarea.t{width:100%; border:1.5px solid var(--line); background:var(--surface); border-radius:var(--r-m); padding:12px 14px; min-height:48px}
+input.t:focus, select.t:focus, textarea.t:focus{border-color:var(--accent); outline:none}
+.flags{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.flag{border:1.5px solid var(--line); border-radius:999px; padding:6px 12px; font-size:13px; font-weight:600; background:var(--surface)}
+.flag.extra{border-style:dashed; border-color:var(--ink); background:repeating-linear-gradient(-45deg,transparent 0 5px,color-mix(in srgb,var(--ink) 12%,transparent) 5px 7px)}
+.flag.man::after{content:" · ajustado"; font-weight:500; color:var(--ink-2)}
+.fuel{margin-top:16px; border:1.5px solid var(--line); border-radius:var(--r-l); padding:14px; background:var(--surface)}
+.fuel .res{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px}
+.fuel .res div{background:var(--surface-2); border-radius:var(--r-m); padding:10px 12px}
+.fuel .res b{display:block; font:700 22px/1.1 var(--f-num)}
+.sugg{display:flex; flex-direction:column; border:1.5px solid var(--line); border-top:0; border-radius:0 0 var(--r-m) var(--r-m); background:var(--surface); margin-top:-6px; padding-top:6px; overflow:hidden}
+.sugg button{border:0; background:transparent; text-align:left; padding:10px 14px; display:flex; justify-content:space-between; gap:10px}
+.sugg button:active{background:var(--surface-2)}
+.sugg small{color:var(--ink-2); white-space:nowrap}
+.savebar{position:sticky; bottom:calc(76px + env(safe-area-inset-bottom,0px)); margin-top:22px; z-index:5}
+.btn{border:0; border-radius:var(--r-m); padding:15px 18px; font-weight:700; font-size:17px; width:100%; background:var(--ink); color:var(--bg)}
+.btn.g{background:var(--gasto); color:#fff} .btn.i{background:var(--ingreso); color:#fff}
+.btn.ghost{background:transparent; color:var(--ink); border:1.5px solid var(--line)}
+.btn.sm{padding:10px 14px; font-size:15px; width:auto}
+.btn.danger{background:transparent; color:var(--gasto); border:1.5px solid var(--gasto)}
+.btn:disabled{opacity:.4}
+
+/* keypad sheet */
+.sheet{position:fixed; left:0; right:0; bottom:0; z-index:40; background:var(--surface); border-radius:var(--r-l) var(--r-l) 0 0; box-shadow:0 -10px 40px rgba(0,0,0,.18);
+  padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px)); transform:translateY(105%); transition:transform .22s ease}
+.sheet.open{transform:none}
+.keys{max-width:520px; margin:0 auto; display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.keys button{border:0; border-radius:var(--r-m); background:var(--surface-2); height:58px; font:600 26px var(--f-num)}
+.keys button:active{background:var(--line)}
+.keys .ok{grid-column:span 3; background:var(--ink); color:var(--bg); font:700 18px var(--f-ui)}
+.scrim{position:fixed; inset:0; background:rgba(10,15,20,.4); z-index:30}
+
+/* modal (edit / filters) */
+.modal{position:fixed; inset:0; z-index:50; background:var(--bg); overflow:auto; padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
+.modal .in{max-width:760px; margin:0 auto}
+
+/* lists */
+.search{position:sticky; top:env(safe-area-inset-top,0px); z-index:10; background:var(--bg); padding:6px 0 10px}
+.searchbox{display:flex; gap:8px}
+.searchbox input{flex:1}
+.month{display:flex; justify-content:space-between; align-items:baseline; margin:18px 2px 6px; font-weight:700}
+.month span{font-size:13px; font-weight:600}
+.list{background:var(--surface); border:1px solid var(--line); border-radius:var(--r-m); overflow:hidden}
+.mv{display:grid; grid-template-columns:4px 1fr auto; gap:12px; align-items:center; padding:11px 14px 11px 0; border-top:1px solid var(--line); width:100%; background:transparent; border-left:0; border-right:0; border-bottom:0; text-align:left}
+.mv:first-child{border-top:0}
+.mv .bar{align-self:stretch; border-radius:0 3px 3px 0}
+.mv.x .bar{background:repeating-linear-gradient(-45deg,currentColor 0 3px,transparent 3px 6px)!important}
+.mv .t1{font-weight:600; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.mv .t2{font-size:13px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.mv .amt{font:700 17px var(--f-num); font-variant-numeric:tabular-nums; text-align:right}
+.mv .amt small{display:block; font:500 11px var(--f-ui); color:var(--ink-2)}
+.tot{display:flex; gap:14px; flex-wrap:wrap; font-size:14px; margin:4px 2px 0}
+.tot b{font-family:var(--f-num)}
+.empty{padding:36px 10px; text-align:center; color:var(--ink-2)}
+
+/* summary */
+.years{display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin:0 -16px 6px; padding:2px 16px}
+.years::-webkit-scrollbar{display:none}
+.flow{background:var(--surface); border:1px solid var(--line); border-radius:var(--r-l); padding:18px}
+.flow .line{display:grid; grid-template-columns:1fr auto; align-items:baseline; padding:7px 0}
+.flow .line + .line{border-top:1px dashed var(--line)}
+.flow .line .num{font-size:20px; font-weight:700}
+.flow .end{border-top:2px solid var(--ink)!important; margin-top:4px; padding-top:12px}
+.flow .end .num{font-size:34px; font-weight:800}
+.mask{letter-spacing:.08em; color:var(--ink-2)}
+.slide{position:relative; height:52px; border-radius:999px; background:var(--surface-2); overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; cursor:grab}
+.slide:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.slide-txt{position:absolute; inset:0; display:grid; place-items:center; padding-left:40px; color:var(--ink-2); font-weight:600; font-size:14px; pointer-events:none}
+.slide-knob{position:absolute; left:4px; top:4px; width:44px; height:44px; border-radius:50%; background:var(--ink); color:var(--bg); display:grid; place-items:center; font:700 24px/1 var(--f-ui); pointer-events:none}
+.linkbtn{border:0; background:transparent; color:var(--ink-2); text-decoration:underline; font-size:13px; padding:4px 0}
+.flow .note{font-size:13px; color:var(--ink-2); margin-top:8px}
+.kpis{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px}
+.kpi{background:var(--surface); border:1px solid var(--line); border-radius:var(--r-m); padding:12px 14px}
+.kpi .l{font-size:13px; color:var(--ink-2)}
+.kpi .v{font:700 22px/1.2 var(--f-num); font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px; color:var(--ink-2); margin-top:2px}
+.split{display:flex; height:8px; border-radius:4px; overflow:hidden; margin-top:8px; background:var(--surface-2)}
+.split span{display:block}
+.hatch-g{background:repeating-linear-gradient(-45deg,var(--gasto) 0 3px,var(--gasto-soft) 3px 6px)}
+.hatch-i{background:repeating-linear-gradient(-45deg,var(--ingreso) 0 3px,var(--ingreso-soft) 3px 6px)}
+.legend{display:flex; gap:14px; font-size:12px; color:var(--ink-2); margin:4px 0 0; flex-wrap:wrap}
+.legend i{display:inline-block; width:14px; height:10px; border-radius:2px; vertical-align:-1px; margin-right:5px}
+.chart{width:100%; height:280px}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:var(--r-m); padding:14px}
+.bars .b{display:grid; grid-template-columns:minmax(90px,34%) 1fr auto; gap:10px; align-items:center; padding:7px 0; font-size:14px}
+.bars .track{height:12px; border-radius:6px; background:var(--surface-2); display:flex; overflow:hidden; position:relative}
+.bars .track .bud{position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--ink)}
+.bars button.b{width:100%; border:0; background:transparent; text-align:left; color:inherit; font:inherit; cursor:pointer; border-radius:var(--r-s)}
+.bars button.b:active{background:var(--surface-2)}
+.bars button.b[aria-pressed="true"]{background:var(--accent-soft)}
+.bars .v{font:600 14px var(--f-num); font-variant-numeric:tabular-nums; text-align:right; min-width:76px}
+.toplist .it{display:grid; grid-template-columns:1fr auto; gap:10px; padding:9px 0; border-top:1px solid var(--line)}
+.toplist .it:first-child{border-top:0}
+.notice{border-left:3px solid var(--warn); background:var(--surface); padding:10px 12px; border-radius:0 var(--r-s) var(--r-s) 0; font-size:14px; margin-top:12px}
+table.tb{width:100%; border-collapse:collapse; font-size:13px}
+table.tb th, table.tb td{padding:7px 8px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap}
+table.tb th:first-child, table.tb td:first-child{text-align:left; position:sticky; left:0; background:var(--surface)}
+.scrollx{overflow-x:auto}
+
+/* lock */
+#lock{position:fixed; inset:0; z-index:100; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px}
+#lock h1{text-align:center; margin-bottom:6px}
+#lock p{text-align:center; color:var(--ink-2); margin:0 0 22px; max-width:320px}
+.dots{display:flex; gap:14px; margin-bottom:28px; min-height:18px}
+.dots i{width:14px; height:14px; border-radius:50%; border:2px solid var(--ink)}
+.dots i.on{background:var(--ink)}
+.dots.shake{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#lock .keys{width:100%; max-width:320px}
+#lock .keys button{height:66px; border-radius:50%; width:66px; justify-self:center}
+#lock .keys .txt{background:transparent; font:600 15px var(--f-ui)}
+.toast{position:fixed; left:50%; bottom:calc(150px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:11px 16px; border-radius:999px; z-index:60;
+  display:flex; gap:14px; align-items:center; font-weight:600; box-shadow:0 8px 30px rgba(0,0,0,.25); max-width:92vw}
+.toast button{border:0; background:transparent; color:var(--bg); text-decoration:underline; font-weight:700}
+.setrow{display:flex; justify-content:space-between; align-items:center; gap:12px; padding:13px 0; border-top:1px solid var(--line)}
+.setrow:first-child{border-top:0}
+.setrow .d{font-size:13px; color:var(--ink-2)}
+details.cfg summary{cursor:pointer; padding:10px 0; font-weight:600}
+.cfgt{display:grid; grid-template-columns:1fr auto auto; gap:8px; align-items:center; padding:6px 0; border-top:1px solid var(--line); font-size:14px}
+.warnlist{font-size:13px; color:var(--ink-2); margin:6px 0 0; padding-left:18px}
+.kpi[data-dr],.flow .line[data-dr],.month[data-dr],tr[data-dr],.bars .b[data-dr]{cursor:pointer;border-radius:var(--r-s)}
+.kpi[data-dr]:active,.flow .line[data-dr]:active,tr[data-dr]:active,.bars .b[data-dr]:active{background:var(--surface-2)}
+.kpi[data-dr] .l::after,.flow .line[data-dr] > span:first-child > :first-child::after,.month[data-dr] > span:last-child::after{content:" ›";color:var(--ink-2)}
+.flow .line[data-dr] > span:first-child{display:inline-block}
+td[data-dr],td[data-di],.tot [data-dr],b[data-dr]{cursor:pointer;text-decoration:underline dotted;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
+.chart canvas{cursor:pointer}
+@media (prefers-reduced-motion: reduce){ *{transition:none!important; animation:none!important} }
+@media (min-width:700px){ .kpis{grid-template-columns:repeat(4,1fr)} }
+</style>
+</head>
+<body>
+<div id="lock"></div>
+<div id="app" class="hidden">
+  <main id="view"></main>
+  <nav class="tabs" aria-label="Secciones"><div class="in">
+    <a href="#anotar" data-v="anotar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Anotar</a>
+    <a href="#movimientos" data-v="movimientos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>Buscar</a>
+    <a href="#resumen" data-v="resumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Año</a>
+    <a href="#analisis" data-v="analisis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l5-6 4 3 7-9"/><path d="M15 5h4v4"/></svg>Evolución</a>
+  </div></nav>
+</div>
+<div id="layer"></div>
+<script id="seed" type="application/json"></script>
+<script>
+"use strict";
+/* ============ utilidades ============ */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EUR=new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'});
+const EUR0=new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const NUM2=new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+const eur=c=>EUR.format((c||0)/100), eur0=c=>EUR0.format((c||0)/100);
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const MES3=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const pad=n=>String(n).padStart(2,'0');
+const todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const fmtDate=f=>{const [y,m,d]=f.split('-');return `${+d} ${MES3[m-1]} ${y}`};
+const fold=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,'').slice(0,16);
+const now=()=>Date.now();
+const nice=n=>String(n||'').replace(/_/g,' ').trim();
+function toast(msg,action,fn){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.innerHTML=`<span>${esc(msg)}</span>`;
+  if(action){const b=document.createElement('button');b.textContent=action;b.onclick=()=>{fn();t.remove()};t.append(b)}
+  document.body.append(t);setTimeout(()=>t.remove(),action?5000:2600)}
+
+/* ============ IndexedDB ============ */
+const idb={db:null,
+  open(){return new Promise((ok,ko)=>{const r=indexedDB.open('cuentas',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;ok()};r.onerror=()=>ko(r.error)})},
+  get(k){return new Promise((ok,ko)=>{const r=this.db.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})},
+  set(k,v){return new Promise((ok,ko)=>{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>ok();t.onerror=()=>ko(t.error)})},
+  del(k){return new Promise(ok=>{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=()=>ok()})}};
+
+/* ============ cifrado ============ */
+const te=new TextEncoder(), td=new TextDecoder();
+const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode(...a.subarray(i,i+0x8000));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const ITER=310000;
+async function pinKey(pin,salt,iter=ITER){const base=await crypto.subtle.importKey('raw',te.encode(pin),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function gz(bytes){if(!window.CompressionStream)return{z:0,b:bytes};const s=new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));return{z:1,b:new Uint8Array(await new Response(s).arrayBuffer())}}
+async function gunz(bytes,z){if(!z)return bytes;const s=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));return new Uint8Array(await new Response(s).arrayBuffer())}
+async function wrapKey(rawKey,pin){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const k=await pinKey(pin,salt);const w=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,rawKey);
+  return{salt:b64(salt),iter:ITER,iv:b64(iv),w:b64(w),len:pin.length}}
+async function unwrapKey(vault,pin){const k=await pinKey(pin,unb64(vault.salt),vault.iter);
+  const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(vault.iv)},k,unb64(vault.w));return new Uint8Array(raw)}
+const importDK=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+async function seal(obj,key){const iv=crypto.getRandomValues(new Uint8Array(12));const {z,b}=await gz(te.encode(JSON.stringify(obj)));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,b);return{iv:b64(iv),z,ct:b64(ct)}}
+async function open_(box,key){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},key,unb64(box.ct));return JSON.parse(td.decode(await gunz(new Uint8Array(pt),box.z)))}
+
+/* ============ estado ============ */
+const S={key:null,raw:null,vault:null,data:null,meta:null,cache:{}};
+// data = {config, movs}
+const live=()=>S.data.movs.filter(m=>!m.del);
+const yearOf=m=>m.ai||+m.f.slice(0,4);
+const impOf=t=>t.split(':').slice(0,2).join(':');
+const TIPO=id=>S.cache.tipos[id], IMP=id=>S.cache.imps[id];
+function reindex(){const c=S.data.config;S.cache.tipos=Object.fromEntries(c.tipos.map(t=>[t.id,t]));S.cache.imps=Object.fromEntries(c.imps.map(i=>[i.id,i]));
+  S.cache.vehs=Object.fromEntries(c.vehs.map(v=>[v.id,v]));S.cache.freq=null;S.cache.desc=null;S.cache.search=null;S.cache.stats={}}
+let saveTimer;
+function touch(){S.cache.freq=null;S.cache.desc=null;S.cache.search=null;S.cache.stats={};clearTimeout(saveTimer);saveTimer=setTimeout(persist,250);updateSync()}
+async function persist(){if(!S.key)return;await idb.set('data',await seal(S.data,S.key));await idb.set('meta',S.meta);if(navigator.onLine&&Drive.token&&Drive.ok())Drive.sync(true)}
+function pending(){const t=S.meta.lastSync||0;return S.data.movs.filter(m=>(m.u||0)>t).length+((S.data.config.cu||0)>t?1:0)}
+
+/* ============ huella (WebAuthn) ============ */
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const Bio={
+  async can(){try{return !!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(_){return false}},
+  async assert(bio){const a=await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:unb64(bio.id)}],userVerification:'required',timeout:60000,
+      extensions:{prf:{eval:{first:unb64(bio.salt)}}}}});
+    return a.getClientExtensionResults()?.prf?.results?.first||null},
+  async keyFrom(prf){return crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',prf),'AES-GCM',false,['encrypt','decrypt'])},
+  async enroll(){const salt=rnd(32);
+    const cred=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'Cuentas'},user:{id:rnd(16),name:'cuentas',displayName:'Cuentas'},
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],timeout:60000,
+      authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},extensions:{prf:{eval:{first:salt}}}}});
+    const bio={id:b64(cred.rawId),salt:b64(salt)};const ext=cred.getClientExtensionResults()?.prf;let prf=ext?.results?.first||null;
+    if(!prf&&ext?.enabled){toast('Confirma otra vez con la huella');prf=await this.assert(bio)}
+    let key;if(prf){key=await this.keyFrom(prf);bio.mode='prf'}else{key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);await idb.set('biokey',key);bio.mode='device'}
+    const iv=rnd(12);bio.iv=b64(iv);bio.w=b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,S.raw));S.meta.bio=bio;await idb.set('meta',S.meta);return bio.mode},
+  async unlock(){const bio=S.meta.bio;const prf=await this.assert(bio);let key;
+    if(bio.mode==='prf'){if(!prf)throw new Error('sin prf');key=await this.keyFrom(prf)}else key=await idb.get('biokey');
+    return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(bio.iv)},key,unb64(bio.w)))},
+  async off(){S.meta.bio=null;await idb.del('biokey');await idb.set('meta',S.meta)}};
+/* ============ código de recuperación ============ */
+const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const normCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function newCode(){const b=rnd(20);let s='';for(const x of b)s+=ABC[x%ABC.length];return s.match(/.{5}/g).join('-')}
+async function makeRecovery(){const code=newCode();const rec=await wrapKey(S.raw,normCode(code));S.vault.rec=rec;S.vault.recAt=Date.now();await idb.set('vault',S.vault);return code}
+async function rawFromCode(vault,code){if(!vault?.rec)throw new Error('sin código');return unwrapKey(vault.rec,normCode(code))}
+
+/* ============ bloqueo por PIN ============ */
+const Lock={buf:'',mode:'unlock',first:null,
+  async boot(){await idb.open();S.vault=await idb.get('vault');S.meta=(await idb.get('meta'))||{dev:uid(),lockMin:5,fails:0};
+    this.mode=S.vault?'unlock':'create';this.render()},
+  render(msg){const L=$('#lock');L.classList.remove('hidden');$('#app').classList.add('hidden');const len=this.mode==='unlock'?S.vault.len:6;
+    const titles={unlock:['Cuentas','Introduce tu PIN'],create:['Crea tu PIN','6 dígitos. Cifra tus datos en este móvil y en Drive; no se puede recuperar si lo olvidas.'],confirm:['Repite el PIN','Para comprobar que es correcto.'],
+      cur:['PIN actual','Para cambiarlo, confirma el actual.'],new1:['Nuevo PIN','Entre 4 y 8 dígitos; pulsa ✓ al terminar.'],new2:['Repite el nuevo PIN','']};
+    const [h,p]=titles[this.mode];const wait=Math.max(0,(S.meta.lockUntil||0)-now());
+    L.innerHTML=`<h1>${h}</h1><p>${esc(msg||p)}</p><div class="dots" id="dots">${Array.from({length:Math.max(len,this.buf.length)},(_,i)=>`<i class="${i<this.buf.length?'on':''}"></i>`).join('')}</div>
+      <div class="keys">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}" class="num">${n}</button>`).join('')}
+      <button class="txt" data-k="x" aria-label="Borrar">⌫</button><button data-k="0" class="num">0</button><button class="txt" data-k="ok" aria-label="Aceptar">✓</button></div>
+      ${this.mode==='unlock'&&S.meta.bio?`<button class="btn sm" style="margin-top:22px" id="biobtn">Usar huella</button>`:''}
+      ${this.mode==='unlock'?`<button class="btn ghost sm" style="margin-top:12px" id="forgot">He olvidado el PIN</button>`:''}
+      ${['cur','new1','new2'].includes(this.mode)?`<button class="btn ghost sm" style="margin-top:22px" id="cancelpin">Cancelar</button>`:''}`;
+    if(wait>0){$('#lock p').textContent=`Demasiados intentos. Espera ${Math.ceil(wait/1000)} s.`;setTimeout(()=>this.render(),1000)}
+    $$('#lock .keys button').forEach(b=>b.onclick=()=>this.key(b.dataset.k));
+    $('#forgot')?.addEventListener('click',()=>this.forgot());$('#biobtn')?.addEventListener('click',()=>this.bio());
+    if(this.mode==='unlock'&&S.meta.bio&&!this.bioTried&&!document.hidden){this.bioTried=true;setTimeout(()=>this.bio(true),250)}$('#cancelpin')?.addEventListener('click',()=>{this.buf='';this.mode='unlock';Lock.hide()})},
+  key(k){if((S.meta.lockUntil||0)>now())return;
+    if(k==='x')this.buf=this.buf.slice(0,-1);else if(k==='ok')return this.submit();else if(this.buf.length<8)this.buf+=k;
+    const target=this.mode==='unlock'?S.vault.len:this.mode==='create'||this.mode==='confirm'?6:(this.mode==='new2'?this.first.length:(this.mode==='cur'?S.vault.len:99));
+    this.render();if(this.buf.length===target)setTimeout(()=>this.submit(),80)},
+  async bio(auto){try{const raw=await Bio.unlock();await this.finish(raw)}catch(e){if(!auto)this.render('No se pudo usar la huella. Introduce el PIN.')}},
+  async finish(raw){S.raw=raw;S.key=await importDK(raw);const box=await idb.get('data');S.data=box?await open_(box,S.key):null;
+    S.meta.fails=0;S.meta.lockUntil=0;await idb.set('meta',S.meta);this.buf='';if(!S.data)return this.needData();
+    if(this.recovering){this.mode='new1';return this.render('Recuperado. Crea un PIN nuevo (entre 4 y 8 dígitos; pulsa ✓).')}start()},
+  shake(msg){this.buf='';this.render(msg);$('#dots').classList.add('shake')},
+  async submit(){const pin=this.buf;
+    if(this.mode==='create'){if(pin.length<6)return;this.first=pin;this.buf='';this.mode='confirm';return this.render()}
+    if(this.mode==='confirm'){if(pin!==this.first){this.mode='create';return this.shake('No coincide. Vuelve a crearlo.')}return this.setup(pin)}
+    if(this.mode==='new1'){if(pin.length<4)return this.shake('Mínimo 4 dígitos.');this.first=pin;this.buf='';this.mode='new2';return this.render()}
+    if(this.mode==='new2'){if(pin!==this.first){this.mode='new1';return this.shake('No coincide.')}
+      const rec=S.vault?.rec,recAt=S.vault?.recAt;S.vault=await wrapKey(S.raw,pin);if(rec){S.vault.rec=rec;S.vault.recAt=recAt}await idb.set('vault',S.vault);this.buf='';this.mode='unlock';
+      if(this.recovering){this.recovering=false;S.meta.fails=0;await idb.set('meta',S.meta);start();toast('PIN nuevo guardado');Drive.ok()&&Drive.sync(true);return}
+      Drive.ok()&&Drive.sync(true);toast('PIN cambiado');return this.hide()}
+    // unlock / cur
+    $('#lock p').textContent='Comprobando…';
+    try{const raw=await unwrapKey(S.vault,pin);
+      if(this.mode==='cur'){this.buf='';this.mode='new1';return this.render()}
+      await this.finish(raw)}
+    catch(e){S.meta.fails=(S.meta.fails||0)+1;if(S.meta.fails>=5)S.meta.lockUntil=now()+30000*2**(S.meta.fails-5);await idb.set('meta',S.meta);this.shake('PIN incorrecto.')}},
+  async setup(pin){const raw=crypto.getRandomValues(new Uint8Array(32));S.raw=raw;S.vault=await wrapKey(raw,pin);S.key=await importDK(raw);
+    await idb.set('vault',S.vault);await idb.set('meta',S.meta);this.buf='';this.needData()},
+  needData(){const seed=JSON.parse($('#seed').textContent||'null');const L=$('#lock');
+    L.innerHTML=`<h1>Carga tus datos</h1><p>Elige de dónde vienen los movimientos. Se guardan cifrados con tu PIN. En el móvil, «Importar archivo» también deja elegir un archivo guardado en tu Google Drive.</p>
+      <div style="display:grid;gap:10px;width:100%;max-width:340px">
+      ${seed?`<button class="btn" id="useseed">Usar el histórico 2016–2026 incluido</button>`:''}
+      <button class="btn ${seed?'ghost':''}" id="fromdrive">Restaurar desde Google Drive</button>
+      <label class="btn ghost" style="text-align:center">Importar archivo (historico.json o Excel de copia)<input type="file" accept=".json,.xlsx,application/json" id="impf" hidden></label>
+      <button class="btn ghost" id="empty">Empezar vacío</button></div><p id="lmsg" style="margin-top:16px"></p>`;
+    $('#useseed')?.addEventListener('click',()=>this.adopt(seed));
+    $('#impf').onchange=async e=>{try{this.adopt(await readBackupFile(e.target.files[0]))}catch(err){$('#lmsg').textContent=err?.message&&!/JSON/.test(err.message)?err.message:'El archivo no es válido.'}};
+    $('#empty').onclick=()=>this.adopt(JSON.parse($('#seed').textContent||'null')||null,true);
+    $('#fromdrive').onclick=()=>Drive.restore()},
+  async adopt(h,empty){if(h&&h.formato!=='finanzas-v1'){$('#lmsg').textContent='Formato no reconocido.';return}
+    S.data=h?{config:h.config,movs:empty?[]:h.movs}:{config:BASE_CONFIG(),movs:[]};S.data.config.cu=S.data.config.cu||0;
+    await idb.set('data',await seal(S.data,S.key));start()},
+  async forgot(){if(S.vault?.rec){const code=prompt('Escribe tu código de recuperación (XXXXX-XXXXX-XXXXX-XXXXX):');if(!code)return;
+      this.render('Comprobando el código…');
+      try{const raw=await rawFromCode(S.vault,code);this.recovering=true;return this.finish(raw)}catch(_){return this.render('Código de recuperación incorrecto.')}}
+    if(!confirm('Sin el PIN no se pueden descifrar los datos de este móvil. ¿Borrar los datos locales y empezar de nuevo? (Podrás volver a importar historico.json; el archivo de Drive seguirá cifrado con el PIN anterior.)'))return;
+    Promise.all([idb.del('vault'),idb.del('data')]).then(()=>{S.vault=null;S.meta.fails=0;S.meta.lockUntil=0;idb.set('meta',S.meta);this.mode='create';this.render()})},
+  lock(){this.bioTried=false;S.openUntil=0;S.key=null;S.raw=null;S.data=null;S.cache={};this.mode='unlock';this.buf='';closeLayer();this.render()},
+  changePin(){this.mode='cur';this.buf='';this.render()},
+  hide(){$('#lock').classList.add('hidden');$('#app').classList.remove('hidden');if(S.data)route()}};
+function BASE_CONFIG(){return{imps:[],tipos:[],vehs:[],reglas:[],saldos:{},presupuesto:{},avisosAño:{},cu:0}}
+// inactividad
+let idleT,hiddenAt=0;
+function armIdle(){clearTimeout(idleT);if(!S.key)return;const m=+S.meta.lockMin||5;idleT=setTimeout(()=>Lock.lock(),m*60000)}
+['pointerdown','keydown','scroll'].forEach(e=>addEventListener(e,armIdle,{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=now();else if(S.key&&hiddenAt&&now()-hiddenAt>Math.min(60000,(+S.meta.lockMin||5)*60000))Lock.lock()});
+
+const SC=c=>`${c}:Sin_clasificar:Sin_clasificar`;
+const isSC=t=>!!t&&t.endsWith(':Sin_clasificar:Sin_clasificar');
+function ensureSC(){const c=S.data.config;let ch=false;
+  for(const cl of ['G','I']){const iid=`${cl}:Sin_clasificar`;
+    if(!c.imps.some(i=>i.id===iid)){c.imps.push({id:iid,c:cl,n:'Sin_clasificar',act:true,veh:false,col:'#8E8E93',o:999,sc:true});ch=true}
+    if(!c.tipos.some(t=>t.id===SC(cl))){c.tipos.push(cl==='G'?{id:SC(cl),c:'G',i:iid,n:'Sin_clasificar',act:true,regla:null,x:false,dom:false}:{id:SC(cl),c:'I',i:iid,n:'Sin_clasificar',act:true,x:false,dom:false,trab:false,rec:false,emp:false,comp:null});ch=true}}
+  if(ch){c.cu=now();setTimeout(()=>touch(),0)}}
+function start(){ensureSC();reindex();Lock.hide();armIdle();updateSync();if(!location.hash)location.hash='#anotar';else route();Drive.init()}
+/* ============ Google Drive ============ */
+// Opcional: pega aquí tu Client ID (entre las comillas) y ningún dispositivo tendrá que escribirlo.
+// No es un secreto: solo funciona desde las direcciones que autorizaste en Google Cloud.
+const CLIENT_ID_FIJO='';
+const cleanCid=s=>String(s||'').replace(/\s+/g,'').replace(/^["'“”]+|["'“”]+$/g,'');
+const cidOk=s=>/^\d{6,}-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(s);
+const CID_MAL='Ese Client ID no es válido. Debe tener la forma 123456789-abc….apps.googleusercontent.com: cópialo con el botón de copiar de Google Cloud → Credenciales (no el «secreto de cliente»).';
+const Drive={token:null,exp:0,tc:null,busy:false,fileId:null,status:'',
+  cid(){return cleanCid(CLIENT_ID_FIJO||S.meta?.clientId)},
+  ok(){return cidOk(this.cid())},
+  async loadGis(){if(window.google?.accounts?.oauth2)return true;
+    return new Promise(ok=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>ok(true);s.onerror=()=>ok(false);document.head.append(s)})},
+  async init(){if(!this.ok())return;addEventListener('online',()=>this.sync(true));},
+  async auth(interactive=true){if(this.token&&this.exp>now()+60000)return true;
+    if(!await this.loadGis()){this.set('err','No se puede cargar Google (sin red o bloqueado en esta vista).');return false}
+    return new Promise(ok=>{this.tc=google.accounts.oauth2.initTokenClient({client_id:this.cid(),scope:'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file',
+      callback:r=>{if(r.error){this.set('err','Google no autorizó: '+r.error);ok(false);return}
+        if(google.accounts.oauth2.hasGrantedAllScopes&&!google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/drive.appdata')){this.set('err','En la ventana de Google no se marcó el permiso de Drive. Pulsa Sincronizar y marca la casilla de acceso a Drive.');ok(false);return}
+        this.fileOk=!google.accounts.oauth2.hasGrantedAllScopes||google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/drive.file');
+        this.token=r.access_token;this.exp=now()+(r.expires_in-30)*1000;ok(true)},
+      error_callback:e=>{this.set('err','Inicio de sesión cancelado.');ok(false)}});
+      this.tc.requestAccessToken({prompt:interactive?'':'none'})})},
+  async api(url,opt={}){const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+this.token}});
+    if(r.status===401){this.token=null;throw new Error('auth')}
+    if(!r.ok){let reason='',msg='';try{const j=await r.json();reason=j.error?.errors?.[0]?.reason||j.error?.status||'';msg=j.error?.message||''}catch(_){}
+      if(/accessNotConfigured|SERVICE_DISABLED/.test(reason+msg))throw new Error('La API de Google Drive no está activada en tu proyecto de Google Cloud (paso 2 de INSTALAR.md). Actívala, espera 2 minutos y reintenta.');
+      if(/insufficient|SCOPE|PERMISSION_DENIED/i.test(reason+msg))throw new Error('Google no concedió el permiso de Drive. Pulsa Sincronizar y marca la casilla de acceso a Drive.');
+      throw new Error(`Drive ${r.status}${reason?' ('+reason+')':''}${msg?': '+msg:''}`)}
+    return r},
+  async find(){const q=encodeURIComponent("name='cuentas.vault.json'");
+    const r=await this.api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)`);const j=await r.json();return j.files?.[0]||null},
+  async download(id){return (await this.api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json()},
+  async upload(body,id){const meta=id?{}:{name:'cuentas.vault.json',parents:['appDataFolder']};const bd='b'+uid();
+    const payload=`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(body)}\r\n--${bd}--`;
+    const url=id?`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=multipart`:'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+    return (await this.api(url,{method:id?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:payload})).json()},
+  set(st,msg){this.status=msg||'';S.meta.syncState=st;S.meta.syncMsg=this.status;if(S.key)idb.set('meta',S.meta);updateSync();const d=$('#dstat');if(d&&location.hash==='#ajustes')viewAjustes()},
+  merge(remote){const map=new Map(S.data.movs.map(m=>[m.id,m]));let n=0;
+    for(const r of remote.movs){const l=map.get(r.id);if(!l||(r.u||0)>(l.u||0)){map.set(r.id,r);n++}}
+    S.data.movs=[...map.values()].sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0);
+    if((remote.config.cu||0)>(S.data.config.cu||0))S.data.config=remote.config;return n},
+  async sync(silent){if(!this.ok()||this.busy||!S.key)return;if(!navigator.onLine){this.set('pend');return}
+    if(!this.token||this.exp<now()){if(silent){this.set('pend','Toca para sincronizar');return}if(!await this.auth(true))return}
+    this.busy=true;this.set('busy','Sincronizando…');
+    try{const f=await this.find();let pulled=0;
+      if(f){const box=await this.download(f.id);let remote;
+        try{remote=await open_(box.data,S.key)}catch(e){S.meta.driveConflict=true;this.busy=false;this.set('err','La copia de Drive se creó en otro dispositivo con otro PIN. Pulsa «Unir con la copia de Drive».');return}
+        pulled=this.merge(remote);if(pulled){reindex()}}
+      const body={v:1,vault:S.vault,data:await seal(S.data,S.key),dev:S.meta.dev,t:now()};
+      await this.upload(body,f?.id);S.meta.lastSync=now();S.meta.driveConflict=false;await idb.set('data',body.data);await idb.set('meta',S.meta);
+      this.set('ok','Sincronizado '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));if(pulled)route();setTimeout(()=>Backup.maybe(),500)}
+    catch(e){const off=e instanceof TypeError;this.set(e.message==='auth'?'pend':off?'pend':'err',e.message==='auth'?'Sesión de Google caducada; toca para reconectar':off?'Sin conexión con Google; se reintentará':e.message)}
+    this.busy=false},
+  async overwrite(){if(!await this.auth(true))return;const f=await this.find();const body={v:1,vault:S.vault,data:await seal(S.data,S.key),dev:S.meta.dev,t:now()};
+    await this.upload(body,f?.id);S.meta.lastSync=now();S.meta.driveConflict=false;await idb.set('meta',S.meta);this.set('ok','Drive sustituido por los datos de este móvil')},
+  async join(){if(!await this.auth(true))return;this.busy=true;
+    try{const f=await this.find();if(!f){this.busy=false;S.meta.driveConflict=false;return this.sync(false)}
+      const box=await this.download(f.id);const pin=prompt('PIN que usas en el otro dispositivo (el que creó la copia de Drive):');if(!pin){this.busy=false;return}
+      let raw;try{raw=await unwrapKey(box.vault,pin)}catch(_){this.busy=false;toast('Ese no es el PIN de la copia de Drive');return}
+      const key=await importDK(raw),remote=await open_(box.data,key),local=S.data;
+      S.data=remote;const before=S.data.movs.length;this.merge(local);
+      S.raw=raw;S.key=key;S.vault=box.vault;await idb.set('vault',S.vault);await Bio.off();reindex();
+      const body={v:1,vault:S.vault,data:await seal(S.data,S.key),dev:S.meta.dev,t:now()};await this.upload(body,f.id);
+      await idb.set('data',body.data);S.meta.lastSync=now();S.meta.driveConflict=false;this.busy=false;
+      this.set('ok','Unido con la copia de Drive');toast(`Unido: ${S.data.movs.length-before} movimientos nuevos de este móvil subidos. Desde ahora el PIN aquí es el mismo que en el otro dispositivo.`);route()}
+    catch(e){this.busy=false;this.set('err',e.message)}},
+  async restore(){if(!this.ok()){const cid=cleanCid(prompt('Pega el Client ID de Google (ver instrucciones de instalación):'));if(!cid)return;
+      if(!cidOk(cid)){$('#lmsg')&&($('#lmsg').textContent=CID_MAL);return}S.meta.clientId=cid;await idb.set('meta',S.meta)}
+    if(!await this.auth(true)){$('#lmsg')&&($('#lmsg').textContent=this.status);return}
+    const f=await this.find();if(!f){$('#lmsg').textContent='No hay copia en Drive todavía.';return}
+    const box=await this.download(f.id);const pin=prompt('PIN con el que se guardó la copia en Drive (o tu código de recuperación):');if(!pin)return;
+    try{let raw,byCode=false;try{raw=await unwrapKey(box.vault,pin)}catch(e){raw=await rawFromCode(box.vault,pin);byCode=true}
+      S.raw=raw;S.key=await importDK(raw);S.vault=byCode?{...box.vault}:await wrapKey(raw,pin);if(!byCode&&box.vault.rec){S.vault.rec=box.vault.rec;S.vault.recAt=box.vault.recAt}
+      await idb.set('vault',S.vault);await Bio.off();if(byCode)Lock.recovering=true;
+      S.data=await open_(box.data,S.key);await idb.set('data',box.data);S.meta.lastSync=now();await idb.set('meta',S.meta);
+      if(byCode){Lock.mode='new1';Lock.buf='';return Lock.render('Datos restaurados. Crea un PIN nuevo (pulsa ✓ al terminar).')}start();toast('Datos restaurados desde Drive')}
+    catch(e){$('#lmsg').textContent='PIN incorrecto para la copia de Drive.'}}};
+/* ============ copia diaria en Excel, visible en Drive ============ */
+const XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+const XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const BK_FOLDER='Cuentas – copias de seguridad';
+function loadXLSX(){if(window.XLSX)return Promise.resolve(true);return new Promise(ok=>{const s=document.createElement('script');s.src=XLSX_URL;s.onload=()=>ok(!!window.XLSX);s.onerror=()=>ok(false);document.head.append(s)})}
+function buildWorkbook(){const X=XLSX,wb=X.utils.book_new(),names=[];
+  const add=(name,aoa,o={})=>{const ws=X.utils.aoa_to_sheet(aoa,{cellDates:true});const r0=o.hdr??0;
+    if(o.money)for(let r=r0+1;r<aoa.length;r++)for(const c of o.money){const a=X.utils.encode_cell({r,c});if(ws[a]&&typeof ws[a].v==='number')ws[a].z='#,##0.00 €'}
+    if(o.date!=null)for(let r=r0+1;r<aoa.length;r++){const a=X.utils.encode_cell({r,c:o.date});if(ws[a])ws[a].z='dd/mm/yyyy'}
+    if(o.w)ws['!cols']=o.w.map(w=>({wch:w}));if(aoa.length>r0+1&&o.filter!==false)ws['!autofilter']={ref:X.utils.encode_range({s:{r:r0,c:0},e:{r:aoa.length-1,c:aoa[r0].length-1}})};
+    X.utils.book_append_sheet(wb,ws,name);names.push(name)};
+  const H=['Fecha','Año','Clase','Imputación','Tipo','Importe','Descripción','Extraordinario','Regla','Contrapartida','Detalles','Vehículo','Litros','Km','€ cada 100 km','L cada 100 km'];
+  const W=[11,6,8,16,20,11,40,8,16,16,16,14,7,7,9,9];
+  const row=m=>{const [y,mo,d]=m.f.split('-').map(Number);const t=TIPO(m.t),i=IMP(impOf(m.t));
+    return [new Date(y,mo-1,d),yearOf(m),m.c==='G'?'Gasto':'Ingreso',i?.n??'',t?.n??'',m.a/100,m.d||'',m.x?'X':'',m.r||'',ctOk(m.ct)?m.ct:'',m.dt||'',
+      m.v?(S.cache.vehs[m.v]?.n||''):'',m.l||'',m.k||'',m.k?Math.round(m.a/m.k*100)/100:'',m.k&&m.l?Math.round(m.l/m.k*10000)/100:'']};
+  const ms=live().sort(byRecent),years=[...new Set(ms.map(yearOf))].sort((a,b)=>b-a),gen=new Date();
+  // Resumen
+  const R=[['Copia automática de Cuentas',`Generada el ${gen.toLocaleString('es-ES')}`],['Para restaurar: en la app, Ajustes → Datos → Importar archivo, y elige este Excel.'],[],
+    ['Año','Dinero al empezar','Ingresos','Ingresos habituales','Ingresos extra','Gastos','Gastos habituales','Gastos extra','Ahorro','Dinero al terminar (calculado)','Dinero al empezar el año siguiente','Desviación']];
+  for(const y of years){const st=yearStats(y),sd=saldo(y),nx=S.data.config.saldos?.[String(y+1)]?.ini;const fin=sd.ini!=null?sd.ini+st.I-st.G:null;
+    R.push([y,sd.ini!=null?sd.ini/100:'',st.I/100,st.Ih/100,st.Ix/100,st.G/100,st.Gh/100,st.Gx/100,(st.I-st.G)/100,fin!=null?fin/100:'',nx!=null?nx/100:'',fin!=null&&nx!=null?(nx-fin)/100:''])}
+  add('Resumen',R,{hdr:3,money:[1,2,3,4,5,6,7,8,9,10,11],w:[8,16,13,13,13,13,13,13,13,16,16,13]});
+  add('Movimientos',[H,...ms.map(row)],{money:[5],date:0,w:W});
+  for(const y of years)add(String(y),[H,...ms.filter(m=>yearOf(m)===y).map(row)],{money:[5],date:0,w:W});
+  const c=S.data.config,X_=b=>b?'X':'';
+  add('Con.Gas.',[['Imputación','Tipo','Regla','Extraordinario','Domiciliado','Activo'],...c.tipos.filter(t=>t.c==='G'&&!isSC(t.id)).map(t=>[IMP(t.i)?.n,t.n,t.regla||'',X_(t.x),X_(t.dom),X_(t.act)])],{w:[18,24,18,12,12,8]});
+  add('Con.Ing.',[['Imputación','Tipo','Extraordinario','Domiciliado','Trabajo','Recurrente no trabajo','Emprendedor','Activo'],...c.tipos.filter(t=>t.c==='I'&&!isSC(t.id)).map(t=>[IMP(t.i)?.n,t.n,X_(t.x),X_(t.dom),X_(t.trab),X_(t.rec),X_(t.emp),X_(t.act)])],{w:[18,24,12,12,10,12,12,8]});
+  const sal=Object.entries(c.saldos||{}).sort().map(([y,s])=>[+y,s.ini/100]);
+  add('Saldos',[['Año','Dinero al empezar'],...sal,[],['Dinero real anotado'],['Fecha','Importe','Nota'],...reales().map(r=>{const [y,mo,d]=r.f.split('-').map(Number);return [new Date(y,mo-1,d),r.a/100,r.n||'']})],{money:[1],w:[12,16,30],filter:false});
+  const json=JSON.stringify({formato:'finanzas-v1',tipo:'copia',generado:gen.toISOString(),config:c,movs:S.data.movs});
+  const ch=[['NO MODIFICAR: datos completos para restaurar la app (Ajustes → Datos → Importar archivo).']];for(let i=0;i<json.length;i+=30000)ch.push([json.slice(i,i+30000)]);
+  add('_restaurar',ch,{filter:false,w:[60]});
+  wb.Workbook={Sheets:names.map(n=>({Hidden:n==='_restaurar'?1:0}))};
+  return new Blob([X.write(wb,{type:'array',bookType:'xlsx',compression:true,bookSST:true})],{type:XMIME})}
+async function readBackupFile(file){if(/\.xlsx$/i.test(file.name)){if(!await loadXLSX())throw new Error('Sin conexión para leer Excel');
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const ws=wb.Sheets['_restaurar'];if(!ws)throw new Error('Este Excel no es una copia de Cuentas');
+    return JSON.parse(XLSX.utils.sheet_to_json(ws,{header:1,raw:true}).slice(1).map(r=>r[0]||'').join(''))}
+  return JSON.parse(await file.text())}
+const Backup={busy:false,
+  on(){return S.meta.backup!=='off'},
+  dirty(){const t=S.meta.lastBackupAt||0;return (S.data.config.cu||0)>t||S.data.movs.some(m=>(m.u||0)>t)},
+  async maybe(){if(!this.on()||this.busy||!Drive.token||Drive.exp<now()||!navigator.onLine)return;if(S.meta.lastBackupDay===todayISO()&&!this.dirty())return;await this.run(true)},
+  q:s=>encodeURIComponent(s),
+  async folder(){const fid=S.meta.backupFolder;
+    if(fid){try{const r=await Drive.api(`https://www.googleapis.com/drive/v3/files/${fid}?fields=id,trashed`);const j=await r.json();if(!j.trashed)return fid}catch(e){if(e.message==='auth')throw e}}
+    const r=await Drive.api(`https://www.googleapis.com/drive/v3/files?q=${this.q(`name='${BK_FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false`)}&fields=files(id)`);
+    const f=(await r.json()).files?.[0];if(f)return f.id;
+    const c=await Drive.api('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:BK_FOLDER,mimeType:'application/vnd.google-apps.folder'})});
+    return (await c.json()).id},
+  async run(silent){if(this.busy)return;this.busy=true;const done=msg=>{this.busy=false;if(!silent&&msg)toast(msg)};
+    try{if(!Drive.ok())return done('Configura antes Google Drive');
+      if(!Drive.token||Drive.exp<now()){if(silent)return done();if(!await Drive.auth(true))return done(Drive.status)}
+      if(Drive.fileOk===false)throw new Error('Google no dio permiso para crear archivos. Pulsa «Hacer copia ahora» y marca la casilla de archivos en la ventana de Google.');
+      if(!await loadXLSX())throw new Error('No se pudo cargar el generador de Excel (¿sin conexión?)');
+      const folder=await this.folder(),name=`Cuentas_${todayISO()}.xlsx`,blob=buildWorkbook(),stamp=now();
+      const r=await Drive.api(`https://www.googleapis.com/drive/v3/files?q=${this.q(`name='${name}' and '${folder}' in parents and trashed=false`)}&fields=files(id)`);
+      let id=(await r.json()).files?.[0]?.id;
+      if(!id){const c=await Drive.api('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,parents:[folder],mimeType:XMIME})});id=(await c.json()).id}
+      await Drive.api(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':XMIME},body:blob});
+      Object.assign(S.meta,{lastBackupAt:stamp,lastBackupDay:todayISO(),backupFolder:folder,backupErr:null,backupSize:blob.size});await idb.set('meta',S.meta);
+      await this.prune(folder).catch(()=>{});done('Copia guardada en tu Drive');if(location.hash==='#ajustes')viewAjustes()}
+    catch(e){S.meta.backupErr=e.message==='auth'?'Sesión de Google caducada':e.message;idb.set('meta',S.meta);done('Copia no hecha: '+S.meta.backupErr);if(location.hash==='#ajustes')viewAjustes()}},
+  async prune(folder){const r=await Drive.api(`https://www.googleapis.com/drive/v3/files?q=${this.q(`'${folder}' in parents and trashed=false`)}&fields=files(id,name)&pageSize=1000`);
+    const fs=((await r.json()).files||[]).map(f=>({...f,d:(f.name.match(/^Cuentas_(\d{4}-\d{2}-\d{2})\.xlsx$/)||[])[1]})).filter(f=>f.d).sort((a,b)=>a.d<b.d?1:-1);
+    const keep=new Set(fs.slice(0,30).map(f=>f.id));const firstOfMonth={};for(const f of fs)firstOfMonth[f.d.slice(0,7)]=f.id;Object.values(firstOfMonth).forEach(id=>keep.add(id));
+    for(const f of fs)if(!keep.has(f.id))await Drive.api(`https://www.googleapis.com/drive/v3/files/${f.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})})}};
+
+function updateSync(){const el=$('#syncpill');if(!el||!S.data)return;const p=pending();let cls='',txt;
+  if(!Drive.ok()){txt='Sin Drive';cls=p?'pend':''}
+  else if(S.meta.syncState==='busy'){txt='Sincronizando…'}
+  else if(S.meta.syncState==='err'){txt='Error de sync';cls='err'}
+  else if(p){txt=`${p} pendiente${p>1?'s':''}`;cls='pend'}
+  else{txt='Al día';cls='ok'}
+  el.className='sync '+cls;el.innerHTML=`<i></i>${txt}`;el.title=Drive.status||''}
+
+/* ============ capas, router ============ */
+function openLayer(html,cls='modal'){const L=$('#layer');L.innerHTML=`<div class="${cls}" role="dialog" aria-modal="true"><div class="in">${html}</div></div>`;document.body.style.overflow='hidden';return L.firstElementChild}
+function closeLayer(){$('#layer').innerHTML='';document.body.style.overflow=''}
+const VIEWS={anotar:()=>viewAnotar(),movimientos:()=>viewMovs(),resumen:()=>viewResumen(),analisis:()=>viewAnalisis(),ajustes:()=>viewAjustes()};
+let charts=[];
+function route(){if(!S.data)return;const v=(location.hash||'#anotar').slice(1);const fn=VIEWS[v]||VIEWS.anotar;
+  charts.forEach(c=>c.dispose());charts=[];closeLayer();DRF={};DR=[];
+  $$('nav.tabs a').forEach(a=>a.dataset.v===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  fn();window.scrollTo(0,0)}
+addEventListener('hashchange',route);
+const topbar=t=>`<div class="topbar"><h1>${t}</h1><div class="row" style="flex:none;gap:4px"><button class="sync" id="syncpill" onclick="Drive.ok()&&S.meta.syncState!=='err'?Drive.sync(false):location.hash='#ajustes'"></button>
+  <a class="iconbtn" href="#ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
+  <button class="iconbtn" aria-label="Bloquear" onclick="Lock.lock()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button></div></div>`;
+
+/* ============ frecuencias y sugerencias ============ */
+function freq(){if(S.cache.freq)return S.cache.freq;const lim=new Date();lim.setFullYear(lim.getFullYear()-1);const L=lim.toISOString().slice(0,10);
+  const f={imp:{},tipo:{}};for(const m of live()){if(m.f<L)continue;const i=impOf(m.t);f.imp[i]=(f.imp[i]||0)+1;f.tipo[m.t]=(f.tipo[m.t]||0)+1}
+  return S.cache.freq=f}
+function descIndex(){if(S.cache.desc)return S.cache.desc;const map=new Map();
+  for(const m of live()){if(!m.d)continue;const k=fold(m.d).trim().replace(/\s+/g,' ');if(k.length<2)continue;const e=map.get(k);
+    if(e){e.n++;if(m.f>=e.f){e.f=m.f;e.t=m.t;e.a=m.a;e.text=m.d.trim()}}else map.set(k,{k,text:m.d.trim(),n:1,f:m.f,t:m.t,a:m.a,c:m.c})}
+  return S.cache.desc=[...map.values()]}
+function suggest(q,c,t){const k=fold(q).trim();const all=descIndex().filter(e=>e.c===c);let r;
+  if(!k){if(!t)return[];r=all.filter(e=>e.t===t)}else r=all.filter(e=>e.k.includes(k));
+  return r.map(e=>({...e,s:(k&&e.k.startsWith(k)?1000:0)+(t&&e.t===t?500:0)+e.n+(e.f>'2025'?50:0)})).sort((a,b)=>b.s-a.s).slice(0,6)}
+/* ============ formulario de movimiento ============ */
+const isFuel=t=>t&&/combustible/i.test(TIPO(t)?.n||'');
+const centsOf=s=>{const v=parseFloat(String(s||'').replace(',','.'));return isFinite(v)?Math.round(v*100):0};
+const amtStr=c=>c?NUM2.format(c/100).replace(/\./g,''):'';
+function vehsFor(imp,cur){return S.data.config.vehs.filter(v=>(v.act||v.id===cur)&&(!imp||v.i===imp||!IMP(imp)?.veh))}
+function lastOdo(v,before,exceptId){let best=null;for(const m of live())if(m.v===v&&m.o&&m.id!==exceptId&&m.f<=before&&(!best||m.f>best.f||(m.f===best.f&&m.o>best.o)))best=m;
+  const veh=S.cache.vehs[v];return best?best.o:(veh?.odo||null)}
+function newForm(c='G'){return{c,f:todayISO(),imp:null,t:null,amt:'',d:'',x:false,xm:false,r:null,v:null,l:'',k:'',o:'',ll:true,ct:''}}
+function formFromMov(m){return{id:m.id,c:m.c,f:m.f,imp:isSC(m.t)?null:impOf(m.t),t:isSC(m.t)?null:m.t,amt:amtStr(m.a),d:m.d||'',x:!!m.x,xm:!!m.xm,r:m.r||null,v:m.v||null,
+  l:m.l?String(m.l).replace('.',','):'',k:m.k?String(m.k):'',o:m.o?String(m.o):'',ll:m.ll!==0,ct:m.ct||'',dt:m.dt||'',_orig:m}}
+
+function renderForm(root,F,{onSave,edit}){
+  const draw=()=>{
+    const cl=F.c, imps=S.data.config.imps.filter(i=>i.c===cl&&!i.sc&&(i.act||i.id===F.imp)), fq=freq();
+    const az=(x,y)=>nice(x.n).localeCompare(nice(y.n),'es',{sensitivity:'base'});imps.sort(az);
+    const tipos=F.imp?S.data.config.tipos.filter(t=>t.i===F.imp&&(t.act||t.id===F.t)).sort(az):[];
+    const tp=F.t?TIPO(F.t):null, cents=centsOf(F.amt), fuel=isFuel(F.t);
+    const reglas=S.data.config.reglas.filter(r=>r.n!=='Ahorro');
+    const sug=suggest(F.d,cl,F.t);
+    const yest=(()=>{const d=new Date();d.setDate(d.getDate()-1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`})();
+    const ready=cents>0&&F.f&&!!F.t;
+    root.innerHTML=`
+    <div class="seg" role="group" aria-label="Tipo de movimiento">
+      <button class="bg" data-c="G" aria-pressed="${cl==='G'}">Gasto</button><button class="bi" data-c="I" aria-pressed="${cl==='I'}">Ingreso</button></div>
+    <button class="amount ${cents?'':'zero'}" id="amtbtn" aria-label="Importe"><div class="v ${cl==='G'?'g':'i'}">${cents?NUM2.format(cents/100):'0,00'}<small>€</small></div>
+      <div class="h" id="amthint"></div></button>
+    <div class="field"><span class="lbl">Imputación <span class="g">*</span></span>${imps.length?'':`<div class="muted" style="font-size:14px">No tienes imputaciones de ${cl==='G'?'gasto':'ingreso'}. Créalas en <a href="#ajustes">Ajustes → Imputaciones y tipos</a>.</div>`}<div class="chips" id="imps">${imps.map(i=>`<button class="chip" data-imp="${i.id}" aria-pressed="${F.imp===i.id}"><span class="dot" style="background:${i.col}"></span>${esc(nice(i.n))}</button>`).join('')}</div></div>
+    ${F.imp?`<div class="field"><span class="lbl">Tipo</span><div class="chips" id="tipos">${tipos.map(t=>`<button class="chip" data-t="${t.id}" aria-pressed="${F.t===t.id}">${esc(nice(t.n))}</button>`).join('')||'<span class="muted">Esta imputación no tiene tipos activos.</span>'}</div></div>`:''}
+    ${tp?`<div class="field"><div class="flags">
+       <button class="flag ${F.x?'extra':''} ${F.xm?'man':''}" id="xflag" aria-pressed="${F.x}" title="Toca para cambiar">${F.x?'Extraordinario':'Habitual'}</button>
+       ${cl==='G'?`<select class="flag" id="regla" aria-label="Regla"><option value="">Sin regla</option>${reglas.map(r=>`<option ${F.r===r.n?'selected':''}>${esc(r.n)}</option>`).join('')}</select>`:''}
+       ${tp.dom?'<span class="flag">Domiciliado</span>':''}${cl==='I'&&tp.trab?'<span class="flag">Trabajo</span>':''}${cl==='I'&&tp.rec?'<span class="flag">Recurrente</span>':''}
+     </div></div>`:''}
+    ${fuel?fuelBlock(F):''}
+    <div class="field"><span class="lbl">Fecha</span><div class="row" style="gap:8px">
+      <div class="chips wrap" style="flex:none"><button class="chip sm" data-day="${todayISO()}" aria-pressed="${F.f===todayISO()}">Hoy</button><button class="chip sm" data-day="${yest}" aria-pressed="${F.f===yest}">Ayer</button></div>
+      <input type="date" class="t" id="fdate" value="${F.f}" aria-label="Fecha"></div></div>
+    <div class="field"><label for="fdesc">Descripción</label><input class="t" id="fdesc" autocomplete="off" value="${esc(F.d)}" placeholder="${cl==='G'?'Qué, dónde…':'Concepto'}">
+      <div id="sugg"></div></div>
+    <div class="field"><label for="fct">Contrapartida <span style="font-weight:400">(opcional · agrupa gastos e ingresos especiales, p. ej. un viaje)</span></label>
+      <input class="t" id="fct" list="ctlist" autocomplete="off" value="${esc(F.ct)}" placeholder="Sin contrapartida"><datalist id="ctlist">${ctNames(+F.f.slice(0,4)).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+    ${edit?`<div class="field"><label for="fdt">Detalles</label><input class="t" id="fdt" value="${esc(F.dt)}"></div>`:''}
+    <div class="savebar"><button class="btn ${cl==='G'?'g':'i'}" id="save" ${ready?'':'disabled'}>${ready?(edit?'Guardar cambios':`Guardar ${cl==='G'?'gasto':'ingreso'} · ${eur(cents)}`):(!cents?'Escribe el importe para guardar':!F.imp?'Elige la imputación para guardar':`Elige el tipo de ${esc(nice(IMP(F.imp)?.n))}`)}</button>
+      ${cents>0&&!F.imp?`<div class="muted" style="font-size:13px;text-align:center;margin-top:6px;background:var(--bg);border-radius:8px;padding:2px 0">La imputación es obligatoria.</div>`:''}</div>
+    ${edit?editExtras(F):''}`;
+    bind(sug)};
+  const drawSugg=()=>{const sug=suggest(F.d,F.c,F.t);const el=$('#sugg',root);if(!el)return;
+    if(!sug.length||document.activeElement!==$('#fdesc',root)&&F.d){el.innerHTML='';return}
+    el.innerHTML=`<div class="sugg">${sug.map((s,i)=>`<button data-s="${i}"><span>${esc(s.text)}</span><small>${esc(nice(TIPO(s.t)?.n||''))} · ${eur(s.a)}</small></button>`).join('')}</div>`;
+    $$('[data-s]',el).forEach(b=>b.onpointerdown=e=>{e.preventDefault();const s=sug[+b.dataset.s];F.d=s.text;
+      if(!F.t){F.imp=impOf(s.t);F.t=s.t;inherit()}if(!centsOf(F.amt))F._hint=s.a;draw();if(F._hint)showHint()})};
+  const showHint=()=>{const h=$('#amthint',root);if(h&&F._hint&&!centsOf(F.amt)){h.innerHTML=`Última vez ${eur(F._hint)} · <u>usar</u>`}};
+  const inherit=()=>{const t=TIPO(F.t);if(!t)return;F.x=!!t.x;F.xm=false;F.r=t.regla||null;if(isFuel(F.t)){const vs=vehsFor(F.imp);F.v=F.v&&vs.some(v=>v.id===F.v)?F.v:(vs.length===1||IMP(F.imp)?.veh?vs[0]?.id:null)||null}};
+  const bind=()=>{
+    $$('.seg button',root).forEach(b=>b.onclick=()=>{if(F.c===b.dataset.c)return;F.c=b.dataset.c;F.imp=null;F.t=null;draw()});
+    $('#amtbtn',root).onclick=(e)=>{if(F._hint&&!centsOf(F.amt)&&e.target.tagName==='U'){F.amt=amtStr(F._hint);F._hint=null;draw();return}keypad(F,draw)};
+    $$('[data-imp]',root).forEach(b=>b.onclick=()=>{F.imp=F.imp===b.dataset.imp?null:b.dataset.imp;F.t=null;
+      const ts=S.data.config.tipos.filter(t=>t.i===F.imp&&t.act);if(ts.length===1){F.t=ts[0].id;inherit()}draw();
+      requestAnimationFrame(()=>$('#tipos',root)?.scrollIntoView({block:'nearest',behavior:'smooth'}))});
+    $$('[data-t]',root).forEach(b=>b.onclick=()=>{F.t=b.dataset.t;inherit();draw()});
+    $('#xflag',root)?.addEventListener('click',()=>{F.x=!F.x;F.xm=F.x!==!!TIPO(F.t).x;draw()});
+    $('#regla',root)?.addEventListener('change',e=>{F.r=e.target.value||null});
+    $$('[data-day]',root).forEach(b=>b.onclick=()=>{F.f=b.dataset.day;draw()});
+    $('#fdate',root).onchange=e=>{if(e.target.value){F.f=e.target.value;draw()}};
+    const di=$('#fdesc',root);di.oninput=()=>{F.d=di.value;drawSugg()};di.onfocus=drawSugg;di.onblur=()=>setTimeout(()=>{const el=$('#sugg',root);if(el)el.innerHTML=''},150);
+    $('#fct',root)?.addEventListener('input',e=>F.ct=e.target.value);$('#fdt',root)?.addEventListener('input',e=>F.dt=e.target.value);
+    bindFuel(root,F,draw);
+    $('#save',root).onclick=()=>{if(!F.t){toast('Elige la imputación y el tipo');return}onSave(buildMov(F))};
+    showHint()};
+  draw();return{redraw:draw}}
+
+function fuelBlock(F){const vs=vehsFor(F.imp,F.v);const prev=F.v?lastOdo(F.v,F.f,F.id):null;
+  return `<div class="fuel" id="fuel"><h3>Repostaje <span class="muted" style="font-weight:400">· opcional</span></h3>
+  <div class="row" style="margin-top:8px"><select class="t" id="fveh" aria-label="Vehículo"><option value="">Vehículo…</option>${vs.map(v=>`<option value="${v.id}" ${F.v===v.id?'selected':''}>${esc(v.n)}</option>`).join('')}</select></div>
+  <div class="row" style="margin-top:10px"><div><label class="lbl" for="flit">Litros</label><input class="t num" id="flit" inputmode="decimal" value="${esc(F.l)}" placeholder="0,0"></div>
+    <div><label class="lbl" for="fkm">Km recorridos</label><input class="t num" id="fkm" inputmode="numeric" value="${esc(F.k)}" placeholder="0"></div></div>
+  <div style="margin-top:10px"><label class="lbl" for="fodo">Cuentakilómetros ${prev?`<span style="font-weight:400">(anterior ${prev.toLocaleString('es-ES')})</span>`:''}</label>
+    <input class="t num" id="fodo" inputmode="numeric" value="${esc(F.o)}" placeholder="${prev?'Calcula los km por diferencia':'Lectura actual'}"></div>
+  <label class="row" style="margin-top:10px;gap:8px;justify-content:flex-start"><input type="checkbox" id="fll" ${F.ll?'checked':''} style="flex:none;width:20px;height:20px"> <span>Depósito lleno (cálculo de consumo más fiable)</span></label>
+  <div class="res"><div><span class="muted" style="font-size:13px">€ cada 100 km</span><b id="r1">—</b></div><div><span class="muted" style="font-size:13px">Litros cada 100 km</span><b id="r2">—</b></div></div></div>`}
+function fuelCalc(F){const a=centsOf(F.amt)/100,l=parseFloat(String(F.l).replace(',','.')),k=parseFloat(F.k);
+  return{e:(a>0&&k>0)?a/k*100:null,lp:(l>0&&k>0)?l/k*100:null}}
+function bindFuel(root,F,draw){const fb=$('#fuel',root);if(!fb)return;
+  const upd=()=>{const r=fuelCalc(F);$('#r1',root).textContent=r.e!=null?NUM2.format(r.e)+' €':'—';$('#r2',root).textContent=r.lp!=null?NUM2.format(r.lp)+' L':'—'};
+  $('#fveh',root).onchange=e=>{F.v=e.target.value||null;draw()};
+  $('#flit',root).oninput=e=>{F.l=e.target.value;upd()};
+  $('#fkm',root).oninput=e=>{F.k=e.target.value.replace(/\D/g,'');upd()};
+  $('#fodo',root).oninput=e=>{F.o=e.target.value.replace(/\D/g,'');const p=F.v?lastOdo(F.v,F.f,F.id):null;
+    if(p&&+F.o>p){F.k=String(+F.o-p);$('#fkm',root).value=F.k}upd()};
+  $('#fll',root).onchange=e=>F.ll=e.target.checked;upd()}
+function keypad(F,draw){const L=$('#layer');L.innerHTML=`<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Teclado de importe"><div class="keys">
+  ${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button data-k=",">,</button><button data-k="0">0</button><button data-k="x" aria-label="Borrar">⌫</button>
+  <button class="ok" data-k="ok">Listo</button></div></div>`;
+  const sh=$('.sheet',L);requestAnimationFrame(()=>sh.classList.add('open'));
+  const close=()=>{sh.classList.remove('open');setTimeout(()=>{L.innerHTML='';draw()},180)};
+  $('.scrim',L).onclick=close;let fresh=true;
+  $$('[data-k]',L).forEach(b=>{let lp;b.onpointerdown=()=>{if(b.dataset.k==='x')lp=setTimeout(()=>{F.amt='';refresh()},500)};b.onpointerup=()=>clearTimeout(lp);
+    b.onclick=()=>{const k=b.dataset.k;let s=fresh&&k!=='x'&&k!=='ok'&&centsOf(F.amt)?'':F.amt;fresh=false;
+    if(k==='ok')return close();if(k==='x')s=s.slice(0,-1);else if(k===','){if(!s.includes(','))s=(s||'0')+','}
+    else{const [i,d]=s.split(',');if(d!==undefined&&d.length>=2)return;if(d===undefined&&(i||'').replace(/^0+/,'').length>=7)return;s=(s==='0'?'':s)+k}
+    F.amt=s;refresh()}});
+  const refresh=()=>{const v=$('.amount .v');if(v){const c=centsOf(F.amt);v.innerHTML=`${F.amt?F.amt.replace(/^,/,'0,'):'0,00'}<small>€</small>`;$('.amount').classList.toggle('zero',!c)}}}
+function buildMov(F){const o=F._orig||{};if(!F.t)throw new Error('Falta la imputación');const t=TIPO(F.t);
+  const m={...o,id:F.id||uid(),c:F.c,f:F.f,t:F.t,a:centsOf(F.amt),d:(F.d||'').trim()||null,x:F.x?1:0,u:now()};
+  delete m.xm;if(F.xm)m.xm=1;if(F.c==='G'&&F.r)m.r=F.r;else delete m.r;
+  ['l','k','o','v','ll'].forEach(k=>delete m[k]);
+  if(isFuel(F.t)){const l=parseFloat(String(F.l).replace(',','.')),k=parseInt(F.k),od=parseInt(F.o);if(F.v)m.v=F.v;if(l>0)m.l=Math.round(l*100)/100;if(k>0)m.k=k;if(od>0)m.o=od;if(!F.ll)m.ll=0}
+  else if(IMP(impOf(F.t))?.veh&&F.v)m.v=F.v;
+  else if(IMP(impOf(F.t))?.veh){const vs=vehsFor(impOf(F.t));const v=vs.find(v=>!v.hasta||F.f<v.hasta)||vs[0];if(v)m.v=v.id}
+  if(F.ct!==undefined){if(F.ct.trim())m.ct=F.ct.trim();else delete m.ct}if(F.dt!==undefined){if(F.dt.trim())m.dt=F.dt.trim();else delete m.dt}
+  if(m.ai&&String(m.ai)===m.f.slice(0,4))delete m.ai;
+  if(t&&t.dom)m.dom=1;return m}
+const WARN={fecha_estimada:'Fecha estimada: el ingreso venía sin fecha y se ha colocado en su mes según el orden de la lista',fecha_dia_mes_invertida:'Fecha corregida: día y mes estaban invertidos',importe_texto:'Importe estaba guardado como texto',
+  importe_reconstruido_ambiguo:'Importe reconstruido desde una fecha (podría ser ,0X en vez de ,X0)',importe_reconstruido:'Importe reconstruido desde una fecha',
+  mapeo_media:'Categoría estandarizada con confianza media',mapeo_baja:'Categoría estandarizada con confianza baja',fuel_extraido_descripcion:'Km/litros extraídos de la descripción',
+  extra_recalculado:'Extraordinario recalculado (la fórmula original estaba rota)',importe_cero:'Importe 0 € (lo pagó otra persona)',posible_duplicado:'Posible duplicado',sin_fecha:'Venía sin fecha: colocado el 31 de diciembre de su año',
+  km_desde_odometro:'Km calculados por diferencia de cuentakilómetros',fecha_otro_año:'Fecha de otro año; cuenta en el año de su hoja'};
+function editExtras(F){const m=F._orig;if(!m)return'';const s=m.src;
+  return `<div class="card" style="margin-top:22px"><h3>Origen del dato</h3>
+  ${s?`<div class="muted" style="font-size:14px">${esc(s.h)} · fila ${s.fl}${s.i||s.tp?`<br>Original: ${esc(s.i||'—')} › ${esc(s.tp||'—')}`:''}${s.a?`<br>Importe original: ${esc(s.a)}`:''}${s.fo?`<br>Fecha original: ${esc(s.fo)}`:''}</div>`:'<div class="muted" style="font-size:14px">Registrado en la app.</div>'}
+  ${m.w?.length?`<ul class="warnlist">${m.w.map(w=>`<li>${esc(WARN[w]||w)}</li>`).join('')}</ul>`:''}
+  ${m.ai?`<div class="muted" style="font-size:14px;margin-top:6px">Cuenta en el año ${m.ai}.</div>`:''}</div>
+  <button class="btn danger" id="del" style="margin-top:16px">Eliminar movimiento</button>`}
+
+/* ============ vista: anotar ============ */
+let entryF=null;
+function viewAnotar(){const V=$('#view');const rec=live().sort(byRecent).slice(0,15);
+  const nsc=live().filter(m=>isSC(m.t)).length;
+  V.innerHTML=topbar('Anotar')+`<div id="form"></div>
+    ${nsc?`<button class="notice" id="gosc" style="width:100%;text-align:left;border-top:0;border-right:0;border-bottom:0;margin-top:26px;cursor:pointer">Tienes <b>${nsc}</b> ${nsc===1?'movimiento':'movimientos'} sin clasificar. <u>Asignar imputación</u></button>`:''}
+    <h2 style="margin-top:34px">Últimos movimientos</h2>${groupedList(rec)}
+    <a class="btn ghost" href="#movimientos" style="display:block;text-align:center;text-decoration:none;margin-top:14px">Ver todos los movimientos</a>`;updateSync();
+  $$('#view > .list .mv, #view .list .mv').forEach(b=>{if(b.closest('#form'))return;b.onclick=()=>editMov(S.data.movs.find(m=>m.id===b.dataset.id),viewAnotar)});
+  $('#gosc')?.addEventListener('click',()=>{Object.assign(MF,{q:'',c:'',h:'',year:'',desde:'',hasta:'',tipos:[],imps:['G:Sin_clasificar','I:Sin_clasificar'],n:120});location.hash='#movimientos'});
+  entryF=entryF||newForm();
+  renderForm($('#form'),entryF,{onSave:m=>{S.data.movs.push(m);touch();const c=entryF.c,f=entryF.f;entryF=newForm(c);entryF.f=f;viewAnotar();
+    toast(`${m.c==='G'?'Gasto':'Ingreso'} guardado · ${eur(m.a)}`,'Deshacer',()=>{const x=S.data.movs.find(z=>z.id===m.id);x.del=1;x.u=now();touch();toast('Deshecho')})}})}
+function editMov(m,after){const F=formFromMov(m);const L=openLayer(`<div class="topbar"><h1>Editar</h1><button class="iconbtn" id="close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="eform"></div>`);
+  $('#close',L).onclick=closeLayer;
+  const draw=renderForm($('#eform',L),F,{edit:true,onSave:nm=>{const i=S.data.movs.findIndex(x=>x.id===m.id);S.data.movs[i]=nm;touch();closeLayer();toast('Cambios guardados');after&&after()}});
+  const hook=()=>{const d=$('#del',L);if(d)d.onclick=()=>{if(!confirm('¿Eliminar este movimiento?'))return;m.del=1;m.u=now();touch();closeLayer();toast('Eliminado','Deshacer',()=>{m.del=0;m.u=now();touch();after&&after()});after&&after()}};
+  hook();new MutationObserver(hook).observe($('#eform',L),{childList:true})}
+/* ============ vista: buscar ============ */
+const MF={en:'d',q:'',desde:'',hasta:'',c:'',h:'',imps:[],tipos:[],year:'',n:120};
+function searchIndex(){if(S.cache.search)return S.cache.search;const idx=new Map();
+  for(const m of live()){const t=TIPO(m.t)||{},i=IMP(impOf(m.t))||{},[y,mo,d]=m.f.split('-');const e=m.a/100;
+    const v=m.v?S.cache.vehs[m.v]?.n:'';
+    idx.set(m.id,fold([m.d,i.n,t.n,nice(i.n),nice(t.n),m.r,m.x?'extraordinario extra':'habitual',m.c==='G'?'gasto':'ingreso',`${d}/${mo}/${y}`,`${+d}/${+mo}/${y}`,m.f,`${MESES[mo-1]} ${y}`,
+      NUM2.format(e),NUM2.format(e).replace(/\./g,''),e.toFixed(2),String(e),String(e).replace('.',','),m.ct,m.dt,v,m.w?'aviso':''].filter(Boolean).join(' | ')))}
+  return S.cache.search=idx}
+function filterMovs(F){const idx=searchIndex();const toks=fold(F.q).trim().split(/\s+/).filter(Boolean);const amt=[],txt=[];
+  for(const t of toks){let m;if(m=t.match(/^([<>]=?)(\d+(?:[.,]\d+)?)$/))amt.push([m[1],parseFloat(m[2].replace(',','.'))*100]);
+    else if(m=t.match(/^(\d+(?:[.,]\d+)?)-(\d+(?:[.,]\d+)?)$/))amt.push(['>=',parseFloat(m[1].replace(',','.'))*100],['<=',parseFloat(m[2].replace(',','.'))*100]);
+    else txt.push(t)}
+  const imps=new Set(F.imps),tipos=new Set(F.tipos);
+  return live().filter(m=>{if(F.c&&m.c!==F.c)return false;if(F.h==='h'&&m.x)return false;if(F.h==='x'&&!m.x)return false;
+    if(F.year&&yearOf(m)!==+F.year)return false;if(F.desde&&m.f<F.desde)return false;if(F.hasta&&m.f>F.hasta)return false;
+    if(imps.size&&!imps.has(impOf(m.t)))return false;if(tipos.size&&!tipos.has(m.t))return false;
+    for(const [op,v] of amt){if(op==='>'&&!(m.a>v))return false;if(op==='<'&&!(m.a<v))return false;if(op==='>='&&!(m.a>=v))return false;if(op==='<='&&!(m.a<=v))return false}
+    if(txt.length){const s=F.en==='d'?fold(m.d||''):idx.get(m.id);for(const t of txt)if(!s.includes(t))return false}return true}).sort((a,b)=>a.f<b.f?1:a.f>b.f?-1:(b.u||0)-(a.u||0))}
+function mvRow(m){const t=TIPO(m.t)||{n:'?'},i=IMP(impOf(m.t))||{n:'?',col:'#888'};const col=m.c==='G'?'var(--gasto)':'var(--ingreso)';
+  return `<button class="mv ${m.x?'x':''}" data-id="${m.id}"><span class="bar" style="background:${col};color:${col}"></span>
+  <span style="min-width:0"><div class="t1">${esc(m.d||nice(t.n))}</div><div class="t2">${fmtDate(m.f)} · ${esc(nice(i.n))} › ${esc(nice(t.n))}${m.x?' · extra':''}${m.k?` · ${m.k} km`:''}${m.w?.some(w=>/mapeo|ambiguo|duplicado/.test(w))?' · ⚠':''}</div></span>
+  <span class="amt ${m.c==='G'?'g':'i'}">${m.c==='G'?'−':'+'}${eur(m.a)}</span></button>`}
+const byRecent=(a,b)=>a.f<b.f?1:a.f>b.f?-1:(b.u||0)-(a.u||0);
+function groupedList(list){let html='',cur='',buf=[];const sub={};const ids=new Set(list.map(m=>m.id));for(const m of list){const k=m.f.slice(0,7);sub[k]=sub[k]||[0,0];sub[k][m.c==='I'?0:1]+=m.a}
+  const flush=()=>{if(!buf.length)return;const [y,mo]=cur.split('-'),[mi,mg]=sub[cur];
+    const k=cur;html+=`<div class="month" ${dr(`${cap(MESES[mo-1])} ${y}`,m=>ids.has(m.id)&&m.f.slice(0,7)===k)}><span style="font-size:15px;font-weight:700">${MESES[mo-1][0].toUpperCase()+MESES[mo-1].slice(1)} ${y}</span><span>${mi?`<span class="i">+${eur0(mi)}</span> `:''}${mg?`<span class="g">−${eur0(mg)}</span>`:''}</span></div><div class="list">${buf.join('')}</div>`;buf=[]};
+  for(const m of list){const k=m.f.slice(0,7);if(k!==cur){flush();cur=k}buf.push(mvRow(m))}flush();return html}
+function activeFilters(){return [MF.desde||MF.hasta,MF.imps.length,MF.tipos.length].filter(Boolean).length}
+function viewMovs(){const V=$('#view');const years=[...new Set(live().map(yearOf))].sort((a,b)=>b-a);
+  V.innerHTML=topbar('Buscar')+`<div class="search"><div class="searchbox"><input class="t" id="q" type="search"  placeholder="${MF.en==='d'?'Buscar en la descripción · importe >50, 10-20':'Texto, importe (>50, 10-20), fecha, tipo…'}" value="${esc(MF.q)}" aria-label="Buscar en todos los campos">
+    <button class="btn ghost sm" id="fbtn">Filtros${activeFilters()?` (${activeFilters()})`:''}</button></div>
+    <div class="chips" style="margin-top:10px"><button class="chip sm" data-en="d" aria-pressed="${MF.en==='d'}">En la descripción</button><button class="chip sm" data-en="all" aria-pressed="${MF.en==='all'}">En todos los campos</button></div>
+    <div class="chips" style="margin-top:6px">${[['','Todo'],['G','Gastos'],['I','Ingresos']].map(([v,l])=>`<button class="chip sm" data-fc="${v}" aria-pressed="${MF.c===v}">${l}</button>`).join('')}
+      <span style="width:8px;flex:none"></span>${[['','Habituales y extra'],['h','Solo habituales'],['x','Solo extraordinarios']].map(([v,l])=>`<button class="chip sm" data-fh="${v}" aria-pressed="${MF.h===v}">${l}</button>`).join('')}</div>
+    <div class="chips" style="margin-top:6px"><button class="chip sm" data-fy="" aria-pressed="${!MF.year}">Todos los años</button>${years.map(y=>`<button class="chip sm" data-fy="${y}" aria-pressed="${MF.year==y}">${y}</button>`).join('')}</div></div>
+    <div id="res"></div>`;updateSync();
+  let qt;$('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{MF.q=e.target.value;MF.n=120;drawRes()},140)};
+  $$('[data-fc]').forEach(b=>b.onclick=()=>{MF.c=b.dataset.fc;MF.n=120;viewMovs()});$$('[data-fh]').forEach(b=>b.onclick=()=>{MF.h=b.dataset.fh;MF.n=120;viewMovs()});
+  $$('[data-en]').forEach(b=>b.onclick=()=>{MF.en=b.dataset.en;MF.n=120;viewMovs();const q=$('#q');q.focus();q.setSelectionRange(q.value.length,q.value.length)});
+  $$('[data-fy]').forEach(b=>b.onclick=()=>{MF.year=b.dataset.fy;MF.n=120;viewMovs()});$('#fbtn').onclick=filtersModal;drawRes()}
+function drawRes(){const R=$('#res');const list=filterMovs(MF);const ids=new Set(list.map(m=>m.id)),inL=m=>ids.has(m.id);let ti=0,tg=0,tx=0;for(const m of list){if(m.c==='I')ti+=m.a;else{tg+=m.a;if(m.x)tx+=m.a}}
+  let html=`<div class="tot"><span ${dr('Resultado de la búsqueda',inL)}>${list.length.toLocaleString('es-ES')} movimientos</span>${ti?`<span class="i" ${dr('Ingresos de la búsqueda',m=>inL(m)&&m.c==='I')}>Ingresos <b>${eur(ti)}</b></span>`:''}${tg?`<span class="g" ${dr('Gastos de la búsqueda',m=>inL(m)&&m.c==='G')}>Gastos <b>${eur(tg)}</b></span>`:''}${tg&&tx?`<span class="muted" ${dr('Gastos extraordinarios de la búsqueda',m=>inL(m)&&m.c==='G'&&m.x)}>de ellos extra <b>${eur(tx)}</b></span>`:''}
+    ${list.length?`<button class="btn ghost sm" id="csv" style="margin-left:auto;padding:4px 10px;font-size:13px">Exportar CSV</button>`:''}</div>`;
+  if(!list.length)html+=`<div class="empty">Nada coincide con la búsqueda. Prueba con menos palabras o quita filtros.</div>`;
+  let cur='',buf=[],mi=0,mg=0;const flush=()=>{if(!buf.length)return;const [y,m]=cur.split('-');
+    const k=cur;html+=`<div class="month" ${dr(`${cap(MESES[m-1])} ${y}`,x=>inL(x)&&x.f.slice(0,7)===k,'Dentro de la búsqueda')}><span style="font-size:15px;font-weight:700">${MESES[m-1][0].toUpperCase()+MESES[m-1].slice(1)} ${y}</span><span>${mi?`<span class="i">+${eur0(mi)}</span> `:''}${mg?`<span class="g">−${eur0(mg)}</span>`:''}</span></div><div class="list">${buf.join('')}</div>`;buf=[]};
+  const shown=list.slice(0,MF.n);
+  // subtotales de mes sobre la lista completa
+  const sub={};for(const m of list){const k=m.f.slice(0,7);sub[k]=sub[k]||[0,0];sub[k][m.c==='I'?0:1]+=m.a}
+  for(const m of shown){const k=m.f.slice(0,7);if(k!==cur){flush();cur=k;[mi,mg]=sub[k]}buf.push(mvRow(m))}flush();
+  if(list.length>MF.n)html+=`<button class="btn ghost" id="more" style="margin-top:14px">Mostrar más (${(list.length-MF.n).toLocaleString('es-ES')} restantes)</button>`;
+  R.innerHTML=html;$$('.mv',R).forEach(b=>b.onclick=()=>editMov(S.data.movs.find(m=>m.id===b.dataset.id),drawRes));
+  $('#more')?.addEventListener('click',()=>{MF.n+=300;drawRes()});$('#csv')?.addEventListener('click',()=>exportCSV(list))}
+function filtersModal(){const L=openLayer(`<div class="topbar"><h1>Filtros</h1><button class="iconbtn" id="close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="fm"></div>`);
+  const T={...MF,imps:[...MF.imps],tipos:[...MF.tipos]};
+  const draw=()=>{const imps=S.data.config.imps.filter(i=>!T.c||i.c===T.c).sort((a,b)=>a.c.localeCompare(b.c)||nice(a.n).localeCompare(nice(b.n),'es',{sensitivity:'base'}));
+    const tipos=S.data.config.tipos.filter(t=>T.imps.includes(t.i)).sort((a,b)=>nice(a.n).localeCompare(nice(b.n),'es',{sensitivity:'base'}));
+    $('#fm',L).innerHTML=`<div class="row"><div><label class="lbl" for="fd">Desde</label><input type="date" class="t" id="fd" value="${T.desde}"></div><div><label class="lbl" for="fh">Hasta</label><input type="date" class="t" id="fh" value="${T.hasta}"></div></div>
+    <h2>Imputación</h2><div class="chips wrap">${imps.map(i=>`<button class="chip sm" data-i="${i.id}" aria-pressed="${T.imps.includes(i.id)}"><span class="dot" style="background:${i.col}"></span>${esc(nice(i.n))}${i.c==='I'?' (ing.)':''}${i.act?'':' · antigua'}</button>`).join('')}</div>
+    ${tipos.length?`<h2>Tipo</h2><div class="chips wrap">${tipos.map(t=>`<button class="chip sm" data-t="${t.id}" aria-pressed="${T.tipos.includes(t.id)}">${esc(nice(t.n))}${t.act?'':' · antiguo'}</button>`).join('')}</div>`:''}
+    <div class="row" style="margin-top:26px"><button class="btn ghost" id="clr">Quitar filtros</button><button class="btn" id="apply">Aplicar</button></div>`;
+    $('#fd',L).onchange=e=>T.desde=e.target.value;$('#fh',L).onchange=e=>T.hasta=e.target.value;
+    $$('[data-i]',L).forEach(b=>b.onclick=()=>{const v=b.dataset.i;T.imps=T.imps.includes(v)?T.imps.filter(x=>x!==v):[...T.imps,v];T.tipos=T.tipos.filter(t=>T.imps.includes(impOf(t)));draw()});
+    $$('[data-t]',L).forEach(b=>b.onclick=()=>{const v=b.dataset.t;T.tipos=T.tipos.includes(v)?T.tipos.filter(x=>x!==v):[...T.tipos,v];draw()});
+    $('#clr',L).onclick=()=>{Object.assign(MF,{desde:'',hasta:'',imps:[],tipos:[]});closeLayer();viewMovs()};
+    $('#apply',L).onclick=()=>{Object.assign(MF,{desde:T.desde,hasta:T.hasta,imps:T.imps,tipos:T.tipos,n:120});closeLayer();viewMovs()}};
+  $('#close',L).onclick=closeLayer;draw()}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function exportCSV(list){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const rows=[['Fecha','Año','Clase','Imputación','Tipo','Importe','Descripción','Extraordinario','Regla','Litros','Km','€/100km','L/100km','Contrapartida','Detalles','Origen'].join(';')];
+  for(const m of list){const t=TIPO(m.t),i=IMP(impOf(m.t));const e=m.k?m.a/m.k:'' ,lp=m.k&&m.l?m.l/m.k*100:'';
+    rows.push([m.f,yearOf(m),m.c==='G'?'Gasto':'Ingreso',i?.n,t?.n,NUM2.format(m.a/100).replace(/\./g,''),m.d,m.x?'X':'',m.r,m.l?String(m.l).replace('.',','):'',m.k||'',e?NUM2.format(e):'',lp?NUM2.format(lp):'',m.ct,m.dt,m.src?.h].map(q).join(';'))}
+  download(`movimientos-${todayISO()}.csv`,'\ufeff'+rows.join('\n'),'text/csv')}
+/* ============ estadísticas ============ */
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function netOf(y){let n=0;for(const m of live())if(yearOf(m)===y)n+=m.c==='I'?m.a:-m.a;return n}
+function saldo(y,depth=0){const s=S.data.config.saldos||{};const k=s[String(y)];
+  if(k&&k.ini!=null)return{ini:k.ini,est:false};
+  if(depth<4){const nx=saldo(y+1,depth+1);if(nx&&nx.ini!=null){const has=live().some(m=>yearOf(m)===y&&m.c==='I');if(has)return{ini:nx.ini-netOf(y),est:true,from:y+1}}}
+  return{ini:null,est:true}}
+function yearStats(y){if(S.cache.stats[y])return S.cache.stats[y];
+  const st={y,I:0,G:0,Ih:0,Ix:0,Gh:0,Gx:0,n:0,mon:Array.from({length:12},()=>({gh:0,gx:0,ih:0,ix:0})),gImp:{},iImp:{},regla:{},tops:[],gX:[],iX:[],comp:{},dom:{},last:'0000'};
+  const ms=live().filter(m=>yearOf(m)===y);
+  for(const m of ms){st.n++;const im=impOf(m.t);let mo=+m.f.slice(5,7)-1;const fy=+m.f.slice(0,4);if(fy<y)mo=0;if(fy>y)mo=11;if(m.mi)mo=m.mi-1;if(m.f>st.last)st.last=m.f;
+    if(m.c==='G'){st.G+=m.a;m.x?(st.Gx+=m.a,st.mon[mo].gx+=m.a):(st.Gh+=m.a,st.mon[mo].gh+=m.a);const o=st.gImp[im]=st.gImp[im]||{h:0,x:0,n:0};m.x?o.x+=m.a:o.h+=m.a;o.n++;
+      if(!m.x){const r=m.r||'Sin regla';st.regla[r]=(st.regla[r]||0)+m.a}
+      if(TIPO(m.t)?.dom)st.dom[m.t]=(st.dom[m.t]||0)+1}
+    else{st.I+=m.a;m.x?(st.Ix+=m.a,st.mon[mo].ix+=m.a):(st.Ih+=m.a,st.mon[mo].ih+=m.a);const o=st.iImp[im]=st.iImp[im]||{h:0,x:0,n:0};m.x?o.x+=m.a:o.h+=m.a;o.n++;
+      const c=TIPO(m.t)?.comp;if(c)st.comp[c]=(st.comp[c]||0)+m.a;if(TIPO(m.t)?.dom)st.dom[m.t]=(st.dom[m.t]||0)+1}}
+  const G=ms.filter(m=>m.c==='G').sort((a,b)=>b.a-a.a);st.tops=G.slice(0,10);st.gX=G.filter(m=>m.x).slice(0,8);
+  st.iX=ms.filter(m=>m.c==='I'&&m.x).sort((a,b)=>b.a-a.a).slice(0,6);
+  const now_=new Date();st.months=y<now_.getFullYear()?12:y===now_.getFullYear()?now_.getMonth()+1:12;
+  if(y===now_.getFullYear()||(S.data.config.avisosAño||{})[y]){const lm=+st.last.slice(5,7)||12;st.months=Math.max(1,Math.min(st.months,lm))}
+  return S.cache.stats[y]=st}
+function mkChart(id,opt){if(!window.echarts){$('#'+id).innerHTML='<div class="empty">Los gráficos necesitan conexión la primera vez para cargarse.</div>';return}
+  const c=echarts.init($('#'+id),null,{renderer:'canvas'});const ink=cssv('--ink'),ink2=cssv('--ink-2'),line=cssv('--line');
+  c.setOption({textStyle:{fontFamily:'Instrument Sans, system-ui',color:ink2},grid:{left:8,right:8,top:30,bottom:8,containLabel:true},
+    tooltip:{trigger:'axis',backgroundColor:cssv('--surface'),borderColor:line,textStyle:{color:ink},valueFormatter:v=>v==null?'—':typeof v==='number'?EUR0.format(v):v},
+    legend:{top:0,left:0,textStyle:{color:ink2},itemWidth:14,itemHeight:10},...opt});
+  charts.push(c);return c}
+addEventListener('resize',()=>charts.forEach(c=>c.resize()));
+const decal={symbol:'rect',dashArrayX:[1,0],dashArrayY:[2,3],rotation:-Math.PI/4,color:'rgba(255,255,255,.6)'};
+const e0=c=>Math.round(c/100);
+
+/* ============ con / sin extraordinarios, dinero real, colchón ============ */
+const XF={inc:true};
+const xchips=()=>`<div class="chips wrap" style="margin:2px 0 12px"><button class="chip sm" data-xi="1" aria-pressed="${XF.inc}">Con extraordinarios</button><button class="chip sm" data-xi="0" aria-pressed="${!XF.inc}">Sin extraordinarios</button></div>`;
+function bindX(redraw){$$('[data-xi]').forEach(b=>b.onclick=()=>{const y=scrollY;XF.inc=b.dataset.xi==='1';redraw();scrollTo(0,y)})}
+function moneyAt(d){const y=+d.slice(0,4);const s=saldo(y);if(s.ini==null)return null;let n=s.ini;for(const m of live())if(yearOf(m)===y&&m.f<=d)n+=m.c==='I'?m.a:-m.a;return n}
+const reales=()=>(S.data.config.reales||[]).slice().sort((a,b)=>a.f<b.f?-1:1);
+function realModal(after){const L=openLayer(`<div class="topbar"><h1>Dinero real</h1><button class="iconbtn" id="close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p class="muted" style="margin-top:0">Suma lo que tienes de verdad en todas tus cuentas y en efectivo. La app lo compara con el dinero calculado a esa fecha.</p>
+  <div class="field"><label class="lbl" for="ra">Total real (€)</label><input class="t num" id="ra" inputmode="decimal" placeholder="0,00" style="font-size:22px"></div>
+  <div class="field"><label class="lbl" for="rf">Fecha</label><input class="t" type="date" id="rf" value="${todayISO()}"></div>
+  <div class="field"><label class="lbl" for="rn">Nota (opcional)</label><input class="t" id="rn" placeholder="Bancos + efectivo"></div>
+  <button class="btn" id="rsave" style="margin-top:20px">Guardar y comparar</button>`);
+  $('#close',L).onclick=closeLayer;
+  $('#rsave',L).onclick=()=>{const a=centsOf($('#ra',L).value.replace(/\./g,''));const f=$('#rf',L).value;if(!a||!f)return toast('Escribe el importe y la fecha');
+    const c=S.data.config;c.reales=c.reales||[];c.reales.push({id:uid(),f,a,n:$('#rn',L).value.trim()||null});c.cu=now();touch();closeLayer();
+    const calc=moneyAt(f);toast(calc!=null?`Desviación: ${a-calc>=0?'+':''}${eur(a-calc)}`:'Guardado');after&&after()}}
+/* ============ privacidad: dinero de hoy tras un deslizador ============ */
+const CY=()=>new Date().getFullYear();
+const moneyHidden=()=>S.meta?.money!=='show';
+const moneyOpen=()=>!moneyHidden()||(S.openUntil||0)>now();
+const secret=(html,mask='•••• €')=>moneyOpen()?html:`<span class="mask" aria-label="Oculto">${mask}</span>`;
+const slider=()=>moneyOpen()?(moneyHidden()?`<button class="linkbtn" data-hidemoney>Ocultar ahora</button>`:'')
+  :`<div class="slide" tabindex="0" role="button" aria-label="Desliza para ver el dinero de hoy"><span class="slide-txt">Desliza para ver el dinero de hoy</span><span class="slide-knob" aria-hidden="true">›</span></div>`;
+let openTimer;
+function rerenderKeep(){const y=scrollY;route();scrollTo(0,y)}
+function openMoney(){S.openUntil=now()+30000;rerenderKeep();clearTimeout(openTimer);openTimer=setTimeout(()=>{if(S.data&&(S.openUntil||0)<=now()&&!$('#layer').children.length)rerenderKeep()},30300)}
+function closeMoney(){S.openUntil=0;clearTimeout(openTimer);if(S.data)rerenderKeep()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)S.openUntil=0});
+function bindSlides(root=document){
+  $$('[data-hidemoney]',root).forEach(b=>b.onclick=closeMoney);
+  $$('.slide',root).forEach(sl=>{const k=$('.slide-knob',sl),tx=$('.slide-txt',sl);let x0=null,dx=0,max=0;
+    const set=v=>{k.style.transform=`translateX(${v}px)`;tx.style.opacity=String(1-v/max*0.9)};
+    sl.onpointerdown=e=>{max=sl.clientWidth-k.offsetWidth-8;x0=e.clientX-dx;sl.setPointerCapture(e.pointerId);k.style.transition='none'};
+    sl.onpointermove=e=>{if(x0==null)return;dx=Math.max(0,Math.min(max,e.clientX-x0));set(dx)};
+    sl.onpointerup=sl.onpointercancel=()=>{if(x0==null)return;x0=null;if(dx>=max*0.85){set(max);setTimeout(openMoney,120)}else{k.style.transition='transform .2s';tx.style.transition='opacity .2s';dx=0;set(0)}};
+    sl.onkeydown=e=>{if(e.key==='Enter'||e.key===' '||e.key==='ArrowRight'){e.preventDefault();openMoney()}}})}
+
+function realBlock(r){const calc=moneyAt(r.f);const d=calc!=null?r.a-calc:null;
+  const sc=+r.f.slice(0,4)===CY()?secret:(h=>h);
+  return `<div class="note" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)"><b>Dinero real</b> el ${fmtDate(r.f)}: <b>${sc(eur(r.a))}</b>${r.n?` <span class="muted">(${esc(r.n)})</span>`:''}<br>
+    Calculado a esa fecha: ${calc!=null?sc(eur(calc)):'—'}${d!=null?` · desviación <b class="${Math.abs(d)<100?'':d>0?'i':'g'}">${sc((d>=0?'+':'')+eur(d))}</b>`:''}</div>`}
+function cushion(){const t=todayISO();const lim=new Date();lim.setFullYear(lim.getFullYear()-1);const L=lim.toISOString().slice(0,10);
+  let gh=0,gb=0,first=null;for(const m of live()){if(m.c!=='G'||m.x||m.f<=L||m.f>t)continue;gh+=m.a;if(m.r==='Básico')gb+=m.a;if(!first||m.f<first)first=m.f}
+  if(!gh)return null;const months=Math.max(1,Math.min(12,(new Date(t)-new Date(first))/2.63e9));const mh=gh/months,mb=gb/months;
+  const rs=reales(),lr=rs[rs.length-1];const calc=moneyAt(t);
+  const useReal=lr&&(calc==null||(new Date(t)-new Date(lr.f))/864e5<=45);const money=useReal?lr.a:calc;if(money==null||money<=0)return null;
+  return{money,useReal,lr,mh,mb,n:money/mh,nb:mb?money/mb:null,L,t}}
+const durTxt=n=>{const y=Math.floor(n/12),m=Math.floor(n%12);return y?`${y} ${y===1?'año':'años'}${m?` y ${m} ${m===1?'mes':'meses'}`:''}`:`${m} ${m===1?'mes':'meses'}`};
+function cushionCard(withSlider){const c=cushion();if(!c)return'';
+  return `<div class="card" style="margin-top:12px"><div class="l muted" style="font-size:13px">Si dejaras de ingresar hoy</div>
+  <div style="font:800 30px/1.15 var(--f-num);margin:4px 0">${secret(durTxt(c.n),'•• meses')}</div>
+  ${withSlider&&!moneyOpen()?`<div style="margin:8px 0 4px">${slider()}</div>`:''}
+  <div class="muted" style="font-size:14px">Con ${secret(eur0(c.money))} (${c.useReal?`dinero real del ${fmtDate(c.lr.f)}`:'dinero calculado hoy'}) y tu gasto habitual de <b ${dr('Gasto habitual · últimos 12 meses',m=>m.c==='G'&&!m.x&&m.f>c.L&&m.f<=c.t,'Sin extraordinarios')}>${eur0(c.mh)}/mes</b> (media de los últimos 12 meses, sin extraordinarios).
+  ${c.nb?`<br>Recortando a lo básico (<span ${dr('Gasto básico · últimos 12 meses',m=>m.c==='G'&&!m.x&&m.r==='Básico'&&m.f>c.L&&m.f<=c.t)} style="cursor:pointer;text-decoration:underline dotted">${eur0(c.mb)}/mes</span>): <b>${secret(durTxt(c.nb),'•• meses')}</b>.`:''}
+  ${withSlider&&moneyOpen()?`<div style="margin-top:6px">${slider()}</div>`:''}</div></div>`}
+
+/* ============ contrapartidas (grupos de gastos/ingresos especiales) ============ */
+const ctOk=s=>!!s&&!/^[\d.,\s]+$/.test(String(s));
+function ctNames(y){const c={};for(const m of live())if(ctOk(m.ct)&&Math.abs(yearOf(m)-y)<=1)c[m.ct]=Math.max(c[m.ct]||'',m.f);return Object.keys(c).sort((a,b)=>c[b]<c[a]?-1:1)}
+function ctGroups(y){const g={};for(const m of live()){if(yearOf(m)!==y||!ctOk(m.ct))continue;const o=g[m.ct]=g[m.ct]||{n:m.ct,G:0,I:0,c:0,last:''};m.c==='G'?o.G+=m.a:o.I+=m.a;o.c++;if(m.f>o.last)o.last=m.f}
+  return Object.values(g).sort((a,b)=>(b.G+b.I)-(a.G+a.I))}
+function ctCard(y){const gs=ctGroups(y);const tG=gs.reduce((a,g)=>a+g.G,0),tI=gs.reduce((a,g)=>a+g.I,0);const mx=Math.max(1,...gs.map(g=>Math.max(g.G,g.I)));
+  return `<h2>Contrapartidas</h2><div class="card">
+  ${gs.length?`<div class="tot" style="margin:0 0 8px"><span class="g" ${dr(`Contrapartidas ${y} · gastos`,m=>yearOf(m)===y&&ctOk(m.ct)&&m.c==='G')}>Gastos <b>${eur0(tG)}</b></span>${tI?`<span class="i" ${dr(`Contrapartidas ${y} · ingresos`,m=>yearOf(m)===y&&ctOk(m.ct)&&m.c==='I')}>Ingresos <b>${eur0(tI)}</b></span>`:''}<span ${dr(`Contrapartidas ${y}`,m=>yearOf(m)===y&&ctOk(m.ct))}>Coste neto <b>${eur0(tG-tI)}</b></span></div>
+  <div class="bars">${gs.map(g=>`<button class="b" data-ct="${esc(g.n)}"><span>${esc(g.n)}<br><span class="muted" style="font-size:12px">${g.c} mov.${g.I?` · ingresos ${eur0(g.I)}`:''}</span></span>
+    <div class="track" title="Proporción gastos / ingresos"><span style="width:${g.G/((g.G+g.I)||1)*100}%;background:var(--gasto)"></span><span style="flex:1;background:${g.I?'var(--ingreso)':'transparent'}"></span></div>
+    <span class="v">${g.G-g.I>=0?'−':'+'}${eur0(Math.abs(g.G-g.I))} ›</span></button>`).join('')}</div>`
+  :'<div class="muted" style="font-size:14px">Ningún movimiento de este año está agrupado. Crea un grupo (un viaje, una compra grande, una obra…) y añade sus gastos e ingresos.</div>'}
+  ${gs.length?'<div class="legend"><span><i style="background:var(--gasto)"></i>Parte de gasto</span><span><i style="background:var(--ingreso)"></i>Parte recuperada con ingresos</span></div>':''}
+  <button class="btn ghost sm" id="ctnew" style="margin-top:12px;width:100%">Nuevo grupo</button></div>`}
+function bindCt(y,redraw){$$('[data-ct]').forEach(b=>b.onclick=()=>ctGroup(b.dataset.ct,y,redraw));
+  $('#ctnew')?.addEventListener('click',()=>{const n=(prompt('Nombre del grupo (p. ej. «Viaje Londres»):')||'').trim();if(!n)return;
+    if(!ctOk(n))return toast('Usa un nombre con letras');ctPicker(n,y,redraw)})}
+function ctSet(ms,name){const t=now();for(const m of ms){if(name)m.ct=name;else delete m.ct;m.u=t}touch()}
+function ctGroup(name,y,redraw){const ms=()=>live().filter(m=>yearOf(m)===y&&m.ct===name).sort(byRecent);
+  const draw=()=>{const list=ms();if(!list.length){closeLayer();redraw();return}let G=0,I=0;const imp={};for(const m of list){m.c==='G'?G+=m.a:I+=m.a;const k=impOf(m.t);imp[k]=(imp[k]||0)+(m.c==='G'?m.a:-m.a)}
+    const others=ctGroups(y).filter(g=>g.n!==name);
+    const L=openLayer(`<div class="topbar"><h1>${esc(name)} · ${y}</h1><button class="iconbtn" id="close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="kpis" style="margin-top:0"><div class="kpi" ${dr(`${name} · gastos`,m=>yearOf(m)===y&&m.ct===name&&m.c==='G')}><div class="l">Gastos</div><div class="v g">${eur(G)}</div></div><div class="kpi" ${dr(`${name} · ingresos`,m=>yearOf(m)===y&&m.ct===name&&m.c==='I')}><div class="l">Ingresos</div><div class="v i">${eur(I)}</div></div>
+     <div class="kpi" style="grid-column:1/-1"><div class="l">Coste neto</div><div class="v">${eur(G-I)}</div><div class="s">${list.length} movimientos · ${Object.entries(imp).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).map(([k,v])=>`${esc(nice(IMP(k)?.n))} ${eur0(v)}`).join(' · ')}</div></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px">
+      <button class="btn sm" id="ctadd" style="width:100%">Añadir o quitar</button><button class="btn ghost sm" id="ctren" style="width:100%">Renombrar</button>
+      ${others.length?`<select class="t" id="ctmerge" style="grid-column:1/-1"><option value="">Unir con otro grupo…</option>${others.map(o=>`<option>${esc(o.n)}</option>`).join('')}</select>`:''}
+      <button class="btn danger sm" id="ctdel" style="grid-column:1/-1;width:100%">Deshacer el grupo (no borra movimientos)</button></div>
+    <h2>Movimientos</h2>${groupedList(list)}`);
+    $('#close',L).onclick=()=>{closeLayer();redraw()};
+    $$('.mv',L).forEach(b=>b.onclick=()=>{const m=S.data.movs.find(x=>x.id===b.dataset.id);closeLayer();editMov(m,()=>{redraw();ctGroup(name,y,redraw)})});
+    $('#ctadd',L).onclick=()=>ctPicker(name,y,redraw);
+    $('#ctren',L).onclick=()=>{const n=(prompt('Nuevo nombre:',name)||'').trim();if(!n||n===name)return;if(!ctOk(n))return toast('Usa un nombre con letras');ctSet(ms(),n);name=n;draw()};
+    $('#ctmerge',L)?.addEventListener('change',e=>{const t=e.target.value;if(!t)return;if(!confirm(`¿Pasar los ${list.length} movimientos de «${name}» a «${t}»?`)){e.target.value='';return}ctSet(ms(),t);name=t;draw()});
+    $('#ctdel',L).onclick=()=>{if(!confirm(`Se quitará «${name}» de ${list.length} movimientos. Los movimientos no se borran. ¿Seguir?`))return;ctSet(ms(),null);closeLayer();redraw();toast('Grupo deshecho')}};
+  draw()}
+function ctPicker(name,y,redraw){const P={q:'',c:'',sel:new Set(live().filter(m=>yearOf(m)===y&&m.ct===name).map(m=>m.id))};const start=new Set(P.sel);
+  const L=openLayer(`<div class="topbar"><h1 style="font-size:22px">${esc(name)}</h1><button class="iconbtn" id="close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <p class="muted" style="margin:0 0 8px">Marca los movimientos de ${y} que forman parte del grupo.</p>
+    <div class="search" style="top:0"><input class="t" id="pq" type="search" placeholder="Buscar en la descripción, importe >50…">
+    <div class="chips" style="margin-top:8px">${[['','Todos'],['G','Gastos'],['I','Ingresos'],['sel','Marcados']].map(([v,l])=>`<button class="chip sm" data-pc="${v}" aria-pressed="${P.c===v}">${l}</button>`).join('')}</div></div>
+    <div id="plist"></div><div class="savebar" style="bottom:calc(12px + env(safe-area-inset-bottom,0px))"><button class="btn" id="psave">Guardar</button></div>`);
+  const draw=()=>{let list=filterMovs({...MF,en:'d',q:P.q,c:P.c==='sel'?'':P.c,h:'',year:String(y),desde:'',hasta:'',imps:[],tipos:[]});if(P.c==='sel')list=list.filter(m=>P.sel.has(m.id));
+    const shown=list.slice(0,150);
+    $('#plist',L).innerHTML=`<div class="muted" style="font-size:13px;margin:4px 2px 8px">${P.sel.size} marcados${list.length>150?` · mostrando 150 de ${list.length}, afina la búsqueda`:''}</div><div class="list">${shown.map(m=>{const t=TIPO(m.t);const other=ctOk(m.ct)&&m.ct!==name;
+      return `<label class="mv" style="grid-template-columns:28px 1fr auto;padding-left:12px;cursor:pointer"><input type="checkbox" data-pid="${m.id}" ${P.sel.has(m.id)?'checked':''} style="width:20px;height:20px">
+      <span style="min-width:0"><div class="t1">${esc(m.d||nice(t?.n))}</div><div class="t2">${fmtDate(m.f)} · ${esc(nice(IMP(impOf(m.t))?.n))}${other?` · ahora en «${esc(m.ct)}»`:''}</div></span>
+      <span class="amt ${m.c==='G'?'g':'i'}">${m.c==='G'?'−':'+'}${eur(m.a)}</span></label>`}).join('')||'<div class="empty">Nada coincide.</div>'}</div>`;
+    $$('[data-pid]',L).forEach(c=>c.onchange=()=>{c.checked?P.sel.add(c.dataset.pid):P.sel.delete(c.dataset.pid);$('#plist .muted',L).firstChild.textContent=`${P.sel.size} marcados`})};
+  let qt;$('#pq',L).oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{P.q=e.target.value;draw()},150)};
+  $$('[data-pc]',L).forEach(b=>b.onclick=()=>{P.c=b.dataset.pc;$$('[data-pc]',L).forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
+  $('#close',L).onclick=()=>{closeLayer();redraw()};
+  $('#psave',L).onclick=()=>{const add=[...P.sel].filter(id=>!start.has(id)),rem=[...start].filter(id=>!P.sel.has(id));const byId=id=>S.data.movs.find(m=>m.id===id);
+    ctSet(add.map(byId),name);ctSet(rem.map(byId),null);closeLayer();toast(`${add.length} añadidos · ${rem.length} quitados`);if(P.sel.size)ctGroup(name,y,redraw);else redraw()};
+  draw()}
+
+/* ============ desglose de una imputación ============ */
+function desglose(impId,y){const im=IMP(impId);const ms=live().filter(m=>yearOf(m)===y&&impOf(m.t)===impId&&(XF.inc||!m.x)).sort(byRecent);
+  const by={};for(const m of ms){const o=by[m.t]=by[m.t]||{h:0,x:0,n:0};m.x?o.x+=m.a:o.h+=m.a;o.n++}
+  const rows=Object.entries(by).map(([t,o])=>({t,...o,s:o.h+o.x})).sort((a,b)=>b.s-a.s);const tot=rows.reduce((a,r)=>a+r.s,0),mx=Math.max(1,...rows.map(r=>r.s));
+  const isG=im.c==='G',col=isG?'var(--gasto)':'var(--ingreso)',hat=isG?'hatch-g':'hatch-i';
+  const L=openLayer(`<div class="topbar"><h1>${esc(nice(im.n))} · ${y}</h1><button class="iconbtn" id="close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+   <div class="kpis" style="margin-top:0"><div class="kpi" ${dr(`${nice(im.n)} · ${y}`,m=>yearOf(m)===y&&impOf(m.t)===impId&&(XF.inc||!m.x))}><div class="l">Total ${XF.inc?'':'sin extra'}</div><div class="v ${isG?'g':'i'}">${eur(tot)}</div><div class="s">${ms.length} movimientos</div></div>
+   <div class="kpi" ${dr(`${nice(im.n)} · ${y}`,m=>yearOf(m)===y&&impOf(m.t)===impId&&(XF.inc||!m.x),'Mira «Por mes» para ver cada mes')}><div class="l">Media mensual</div><div class="v ${isG?'g':'i'}">${eur0(tot/(yearStats(y).months||12))}</div><div class="s">sobre ${yearStats(y).months} meses</div></div></div>
+   <h2>Partidas</h2><div class="card bars">${rows.map(r=>`<button class="b" data-dt="${r.t}" style="width:100%;border:0;background:transparent;text-align:left;padding:7px 0"><span>${esc(nice(TIPO(r.t)?.n))}<br><span class="muted" style="font-size:12px">${r.n} mov. · ${Math.round(r.s/(tot||1)*100)} %</span></span>
+     <div class="track"><span style="width:${r.h/mx*100}%;background:${col}"></span><span class="${hat}" style="width:${r.x/mx*100}%"></span></div><span class="v">${eur0(r.s)}</span></button>`).join('')||'<div class="empty">Sin movimientos.</div>'}</div>
+   <h2 id="dtit">Movimientos</h2><div id="dlist"></div>`);
+  const drawList=t=>{const list=t?ms.filter(m=>m.t===t):ms;$('#dtit',L).textContent=t?`Movimientos · ${nice(TIPO(t)?.n)}`:'Movimientos';
+    $('#dlist',L).innerHTML=groupedList(list.slice(0,300))+(list.length>300?`<div class="muted" style="margin-top:8px">Mostrando 300 de ${list.length}. Usa Buscar para verlos todos.</div>`:'');
+    $$('#dlist .mv',L).forEach(b=>b.onclick=()=>{const m=S.data.movs.find(x=>x.id===b.dataset.id);closeLayer();editMov(m,()=>{route();desglose(impId,y)})})};
+  $$('[data-dt]',L).forEach(b=>b.onclick=()=>{const on=b.getAttribute('aria-pressed')==='true';$$('[data-dt]',L).forEach(x=>x.setAttribute('aria-pressed','false'));
+    if(!on)b.setAttribute('aria-pressed','true');drawList(on?null:b.dataset.dt);$('#dtit',L).scrollIntoView({behavior:'smooth'})});
+  $('#close',L).onclick=closeLayer;drawList(null)}
+
+/* ============ desglose genérico: cualquier importe acumulado lleva a sus movimientos ============ */
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+function monthIdx(m,y){if(m.mi)return m.mi-1;const fy=+m.f.slice(0,4);if(fy<y)return 0;if(fy>y)return 11;return +m.f.slice(5,7)-1}
+let DRF={},DRN=0,DR=[];
+const dr=(title,fn,sub='')=>{const k='d'+(++DRN);DRF[k]={title,fn,sub};return `data-dr="${k}" role="button" tabindex="0"`};
+document.addEventListener('click',e=>{const el=e.target.closest?.('[data-dr]');if(!el)return;const d=DRF[el.dataset.dr];if(!d)return;e.preventDefault();drill(d.title,d.fn,d.sub)});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const el=e.target.closest?.('[data-dr]');if(!el)return;const d=DRF[el.dataset.dr];if(!d)return;e.preventDefault();drill(d.title,d.fn,d.sub)});
+function drill(title,fn,sub=''){if(!$('#layer [data-drill]'))DR=[];DR.push({title,fn,sub,y:0});drawDrill()}
+function drawDrill(){const top=DR[DR.length-1];if(!top)return closeLayer();const ms=live().filter(top.fn).sort(byRecent);
+  let I=0,G=0,X=0;for(const m of ms){m.c==='I'?I+=m.a:G+=m.a;if(m.x)X+=m.a}
+  const group=kf=>{const o={};for(const m of ms){const k=kf(m);const r=o[k]=o[k]||{k,h:0,x:0,n:0,c:m.c};m.x?r.x+=m.a:r.h+=m.a;r.n++}
+    return Object.values(o).map(r=>({...r,s:r.h+r.x})).sort((a,b)=>(a.c===b.c?0:a.c==='I'?-1:1)||b.s-a.s)};
+  const imps=group(m=>impOf(m.t));const oneImp=imps.length===1;const parts=oneImp?group(m=>m.t):imps;const mx=Math.max(1,...parts.map(r=>r.s));
+  const mo={};for(const m of ms){const k=m.f.slice(0,7);const o=mo[k]=mo[k]||{I:0,G:0,n:0};m.c==='I'?o.I+=m.a:o.G+=m.a;o.n++}
+  const mk=Object.keys(mo).sort();const mmx=Math.max(1,...mk.map(k=>mo[k].I+mo[k].G));
+  const pBar=r=>{const isG=r.c==='G',lab=oneImp?nice(TIPO(r.k)?.n):nice(IMP(r.k)?.n)+(imps.some(x=>x.c!==r.c)?(isG?' (gasto)':' (ingreso)'):'');
+    return `<button class="b" data-pk="${esc(r.k)}"><span>${esc(lab)}<br><span class="muted" style="font-size:12px">${r.n} mov. · ${Math.round(r.s/((isG?G:I)||1)*100)} %</span></span>
+    <div class="track"><span style="width:${r.h/mx*100}%;background:${isG?'var(--gasto)':'var(--ingreso)'}"></span><span class="${isG?'hatch-g':'hatch-i'}" style="width:${r.x/mx*100}%"></span></div><span class="v">${eur0(r.s)} ›</span></button>`};
+  const mBar=k=>{const o=mo[k],[y,m]=k.split('-');return `<button class="b" data-pm="${k}"><span>${cap(MESES[m-1])} ${y}<br><span class="muted" style="font-size:12px">${o.n} mov.</span></span>
+    <div class="track"><span style="width:${o.I/mmx*100}%;background:var(--ingreso)"></span><span style="width:${o.G/mmx*100}%;background:var(--gasto)"></span></div>
+    <span class="v">${o.I&&o.G?`${o.I-o.G>=0?'+':'−'}${eur0(Math.abs(o.I-o.G))}`:eur0(o.I+o.G)} ›</span></button>`};
+  const xBtn='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const L=openLayer(`<div data-drill><div class="topbar">${DR.length>1?`<button class="iconbtn" id="dback" aria-label="Volver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button>`:''}
+    <h1 style="flex:1;font-size:22px;margin:6px 0">${esc(top.title)}</h1><button class="iconbtn" id="dclose" aria-label="Cerrar">${xBtn}</button></div>
+    ${top.sub?`<p class="muted" style="margin:0 0 10px;font-size:14px">${esc(top.sub)}</p>`:''}
+    <div class="kpis" style="margin-top:0">${I?`<div class="kpi"><div class="l">Ingresos</div><div class="v i">${eur(I)}</div></div>`:''}${G?`<div class="kpi"><div class="l">Gastos</div><div class="v g">${eur(G)}</div></div>`:''}
+      ${I&&G?`<div class="kpi"><div class="l">Diferencia</div><div class="v ${I-G>=0?'i':'g'}">${I-G>=0?'+':'−'}${eur(Math.abs(I-G))}</div></div>`:''}
+      <div class="kpi"><div class="l">Movimientos</div><div class="v">${ms.length.toLocaleString('es-ES')}</div><div class="s">${X?`de ellos extra ${eur0(X)}`:'ninguno extraordinario'}</div></div></div>
+    ${parts.length>1?`<h2>${oneImp?'Por tipo':'Por imputación'}</h2><div class="card bars">${parts.map(pBar).join('')}</div>`:''}
+    ${mk.length>1&&mk.length<=36?`<h2>Por mes</h2><div class="card bars">${mk.map(mBar).join('')}</div>`:''}
+    <h2>Movimientos</h2>${ms.length?groupedList(ms.slice(0,400)):'<div class="empty">No hay movimientos.</div>'}
+    ${ms.length>400?`<div class="muted" style="margin-top:8px">Mostrando 400 de ${ms.length}. Afina con «Por mes» o «Por imputación».</div>`:''}</div>`);
+  $('#dclose',L).onclick=()=>{DR=[];closeLayer()};
+  $('#dback',L)?.addEventListener('click',()=>{DR.pop();drawDrill()});
+  $$('[data-pk]',L).forEach(b=>b.onclick=()=>{const k=b.dataset.pk,f=top.fn;
+    if(oneImp)drill(nice(TIPO(k)?.n),m=>f(m)&&m.t===k,top.title);else drill(nice(IMP(k)?.n),m=>f(m)&&impOf(m.t)===k,top.title)});
+  $$('[data-pm]',L).forEach(b=>b.onclick=()=>{const k=b.dataset.pm,f=top.fn,[y,m]=k.split('-');drill(`${cap(MESES[m-1])} ${y}`,x=>f(x)&&x.f.slice(0,7)===k,top.title)});
+  $$('.mv',L).forEach(b=>b.onclick=()=>editMov(S.data.movs.find(m=>m.id===b.dataset.id),()=>{drawDrill()}))}
+function onChart(C,onSeries,onAxis){if(!C)return;C.on('click',p=>{if(p.componentType==='series')onSeries(p)});
+  if(onAxis)C.getZr().on('click',e=>{if(e.target)return;const pt=[e.offsetX,e.offsetY];if(!C.containPixel('grid',pt))return;
+    let r=C.convertFromPixel({gridIndex:0},pt);if(Array.isArray(r))r=r[0];if(r!=null&&isFinite(r)&&r>=0)onAxis(Math.round(r))})}
+
+/* ============ importar: copias de la app o tablas propias, avisando de repetidos ============ */
+const NRM=s=>fold(s).replace(/[\s_]+/g,' ').trim();
+const isYearLike=v=>{const s=String(v??'').trim();return /^(19|20)\d\d$/.test(s)};
+function centsAny(v){if(typeof v==='number')return isFinite(v)?Math.round(Math.abs(v)*100):null;let s=String(v??'').replace(/[€\s\u00a0]/g,'').replace(/^-/,'');if(!s)return null;
+  if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)||/^\d+,\d+$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');
+  if(!/^\d+(\.\d+)?$/.test(s))return null;return Math.round(parseFloat(s)*100)}
+function dateAny(v){if(v==null||v==='')return null;
+  if(v instanceof Date&&!isNaN(v)){const d=new Date(v.getTime()+12*36e5);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`}
+  if(typeof v==='number'){if(v<20000||v>80000)return null;const d=new Date(Math.round((v-25569)*864e5));return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`}
+  const s=String(v).trim();let m;
+  if(m=s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))return ok(+m[1],+m[2],+m[3]);
+  if(m=s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/)){let y=+m[3];if(y<100)y+=2000;return ok(y,+m[2],+m[1])}
+  return null;
+  function ok(y,mo,d){if(mo<1||mo>12||d<1||d>31||y<1990||y>2100)return null;return `${y}-${pad(mo)}-${pad(d)}`}}
+function parseCSV(txt){txt=txt.replace(/^\ufeff/,'');const first=txt.split(/\r?\n/)[0]||'';const del=[';','\t',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+  const rows=[];let row=[],cur='',q=false;for(let i=0;i<txt.length;i++){const ch=txt[i];
+    if(q){if(ch==='"'){if(txt[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+    else if(ch==='"')q=true;else if(ch===del){row.push(cur);cur=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&txt[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}else cur+=ch}
+  if(cur||row.length){row.push(cur);rows.push(row)}return rows}
+function findTipo(imp,tipo,clase){const fi=NRM(imp),ft=NRM(tipo),fc=fold(clase).trim();const cl=/^(g|gasto)/.test(fc)?'G':/^(i|ingreso)/.test(fc)?'I':null;
+  const cs=S.data.config.tipos.filter(t=>!isSC(t.id)&&(!cl||t.c===cl));
+  if(ft){let m=cs.filter(t=>NRM(t.n)===ft);if(fi){const mi=m.filter(t=>NRM(IMP(t.i)?.n)===fi);if(mi.length)m=mi;else if(m.length>1)return null}
+    if(m.length===1)return m[0];const a=m.filter(t=>t.act);return a.length===1?a[0]:null}
+  if(fi){const ts=cs.filter(t=>NRM(IMP(t.i)?.n)===fi&&t.act);if(ts.length===1)return ts[0]}return null}
+function parseTable(aoa,name){const rows=aoa.map(r=>(r||[]).map(v=>typeof v==='string'?v.trim():v));const out={formato:'tabla',name,movs:[],errs:[]};
+  const K=v=>fold(v).replace(/[^a-z0-9]/g,'');
+  const pats={f:/^fecha|^dia$|^date/,y:/^ano$|^anyo|^year|^ejercicio/,c:/^clase|^ingresogasto|^gastoingreso|^movimiento$/,i:/^imputacion|^categoria|^grupo/,t:/^tipo|^subcategoria|^partida/,a:/^importe|^cantidad|^euros|^valor|^monto/,d:/^descripcion|^detalle|^nota|^concepto|^comentario/,x:/^extra/};
+  let hr=-1,col={};
+  for(let r=0;r<Math.min(rows.length,10);r++){const c={};(rows[r]||[]).forEach((v,j)=>{if(typeof v!=='string')return;const k=K(v);if(!k)return;for(const [n,p] of Object.entries(pats))if(c[n]==null&&p.test(k)){c[n]=j;break}});
+    if(c.a!=null&&(c.t!=null||c.i!=null)){hr=r;col=c;break}}
+  if(hr<0)for(let r=0;r<Math.min(rows.length,25);r++){const c={},txt=[];(rows[r]||[]).forEach((v,j)=>{if(v===''||v==null)return;
+      if(c.a==null&&txt.length&&centsAny(v)!=null){c.a=j;return}
+      if(c.a==null&&!txt.length&&c.f==null&&c.y==null){if(isYearLike(v)){c.y=j;return}if(dateAny(v)){c.f=j;return}}
+      if(typeof v==='string'){if(c.a==null)txt.push(j);else if(c.d==null)c.d=j}});
+    if(c.a!=null&&txt.length&&(c.f!=null||c.y!=null)){if(txt.length>=2){c.i=txt[0];c.t=txt[1];if(txt[2]!=null&&c.d==null)c.d=txt[2]}else c.t=txt[0];col=c;hr=r-1;break}}
+  if(col.a==null)return out;
+  for(let r=hr+1;r<rows.length;r++){const row=rows[r];if(!row||row.every(v=>v===''||v==null))continue;const g=k=>col[k]!=null?row[col[k]]??'':'';
+    const raw=g('a');if(raw===''||raw==null)continue;const a=centsAny(raw);
+    const show=row.filter(v=>v!==''&&v!=null).map(v=>v instanceof Date?dateAny(v):String(v)).join(' · ');
+    if(a==null){out.errs.push({fl:r+1,why:'Importe no válido',show});continue}if(!a)continue;
+    let f=dateAny(g('f')),nf=false;if(!f){const yv=g('y')!==''?g('y'):g('f');if(!isYearLike(yv)){out.errs.push({fl:r+1,why:'Sin fecha ni año',show});continue}f=`${+yv}-12-31`;nf=true}
+    const t=findTipo(g('i'),g('t'),g('c'));if(!t){out.errs.push({fl:r+1,why:`No encuentro «${[g('i'),g('t')].filter(Boolean).join(' › ')}» en tus imputaciones y tipos`,show});continue}
+    const d=String(g('d')||'').trim()||null;const xv=fold(g('x')).trim();
+    const m={id:uid(),c:t.c,f,t:t.id,a,d,x:(xv?/^(x|si|s|1|true)$/.test(xv):!!t.x)?1:0,src:{h:name,fl:r+1},u:now()};
+    if(t.c==='G'&&t.regla&&!m.x)m.r=t.regla;if(t.dom)m.dom=1;if(nf){m.w=['sin_fecha'];m._nf=1}
+    if(IMP(t.i)?.veh){const vs=vehsFor(t.i);const v=vs.find(v=>(!v.desde||f>=v.desde)&&(!v.hasta||f<v.hasta))||vs[0];if(v)m.v=v.id}
+    out.movs.push(m)}
+  return out}
+async function readImport(file){const nm=file.name;
+  if(/\.json$/i.test(nm)){const h=JSON.parse(await file.text());if(h.formato!=='finanzas-v1')throw new Error('Ese JSON no es de Cuentas');return h}
+  if(/\.(csv|tsv|txt)$/i.test(nm))return parseTable(parseCSV(await file.text()),nm);
+  if(/\.(xlsx|xlsm|xls|ods)$/i.test(nm)){if(!await loadXLSX())throw new Error('Necesitas conexión para leer Excel');const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+    if(wb.Sheets['_restaurar'])return JSON.parse(XLSX.utils.sheet_to_json(wb.Sheets['_restaurar'],{header:1,raw:true}).slice(1).map(r=>r[0]||'').join(''));
+    const all={formato:'tabla',name:nm,movs:[],errs:[]};
+    for(const sn of wb.SheetNames){const r=parseTable(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''}),wb.SheetNames.length>1?`${nm}·${sn}`:nm);
+      if(r.movs.length){all.movs.push(...r.movs);all.errs.push(...r.errs.map(e=>({...e,hoja:wb.SheetNames.length>1?sn:''})))}}
+    return all}
+  throw new Error('Formato no admitido: usa Excel, CSV o JSON')}
+/* Busca cada movimiento nuevo entre los que ya tienes: mismo tipo e importe y, o el mismo día (seguro),
+   o a ±3 días / mismo año si alguna de las dos fechas es estimada (probable). Cada existente solo empareja una vez. */
+function findDups(nuevos){const by=new Map();for(const e of live()){const k=`${e.c}|${e.t}|${e.a}`;(by.get(k)||by.set(k,[]).get(k)).push(e)}const used=new Set();
+  const est=m=>m._nf||m.w?.includes('fecha_estimada')||m.w?.includes('sin_fecha');
+  for(const n of nuevos){const c=by.get(`${n.c}|${n.t}|${n.a}`)||[];const e=c.find(e=>!used.has(e.id)&&e.f===n.f);if(e){used.add(e.id);n._dup=e;n._kind='seguro'}}
+  for(const n of nuevos){if(n._dup)continue;const c=by.get(`${n.c}|${n.t}|${n.a}`)||[];
+    const e=c.find(e=>!used.has(e.id)&&(Math.abs(new Date(e.f)-new Date(n.f))<=3*864e5||((est(n)||est(e))&&yearOf(e)===yearOf(n))));if(e){used.add(e.id);n._dup=e;n._kind='probable'}}}
+async function importFile(file,after){let h;try{h=await readImport(file)}catch(e){return toast(e?.message||'Archivo no válido')}
+  const map=new Map(S.data.movs.map(m=>[m.id,m]));const upd=[],nuevos=[];
+  if(h.formato==='finanzas-v1'){for(const m of h.movs){const l=map.get(m.id);if(l){if((m.u||0)>(l.u||0))upd.push(m)}else if(!m.del)nuevos.push({...m})}}else nuevos.push(...h.movs);
+  findDups(nuevos);const errs=h.errs||[];
+  const apply=sel=>{const t=now();for(const m of upd)map.set(m.id,{...m,u:m.u||t});
+    for(const m of sel){const x={...m,u:m.u||t};delete x._dup;delete x._kind;delete x._nf;map.set(x.id,x)}S.data.movs=[...map.values()];
+    const c=S.data.config;
+    if(h.limpiarCtNumericas){for(const m of S.data.movs)if(m.ct&&!ctOk(m.ct)){delete m.ct;m.u=t}}
+    if(h.configPatch?.avisosAño){c.avisosAño={...(c.avisosAño||{}),...h.configPatch.avisosAño};c.cu=t}
+    if(h.config&&(!c.imps.length||(h.config.cu||0)>(c.cu||0)))S.data.config=h.config;
+    touch();reindex();const del=upd.filter(m=>m.del).length;const sk=nuevos.length-sel.length;
+    toast([sel.length?`${sel.length} añadidos`:'',upd.length-del?`${upd.length-del} actualizados`:'',del?`${del} sustituidos`:'',sk?`${sk} repetidos saltados`:''].filter(Boolean).join(' · ')||'Nada nuevo que importar');after&&after()};
+  if(h.formato==='finanzas-v1'&&!errs.length&&!nuevos.some(m=>m._dup))return apply(nuevos);
+  if(!nuevos.length&&!upd.length&&!errs.length)return toast('El archivo no tiene movimientos que reconozca');
+  const sel=new Set(nuevos.filter(m=>!m._dup).map(m=>m.id));const dups=nuevos.filter(m=>m._dup),news=nuevos.filter(m=>!m._dup);
+  const fd=m=>m._nf?`${yearOf(m)} (sin fecha)`:fmtDate(m.f);
+  const line=(m,ck)=>{const t=TIPO(m.t),e=m._dup;return `<label class="mv" style="grid-template-columns:28px 1fr auto;padding-left:12px;cursor:pointer"><input type="checkbox" data-sid="${m.id}" ${ck?'checked':''} style="width:20px;height:20px">
+    <span style="min-width:0"><div class="t1">${esc(m.d||nice(t?.n))}</div><div class="t2">${fd(m)} · ${esc(nice(IMP(t?.i)?.n))} › ${esc(nice(t?.n))}</div>
+    ${e?`<div class="t2" style="white-space:normal">${m._kind==='seguro'?'Ya está':'Probablemente ya está'}: ${fmtDate(e.f)}${e.d?` · ${esc(e.d)}`:''}${e.w?.includes('fecha_estimada')?' (fecha estimada)':''}</div>`:''}</span>
+    <span class="amt ${m.c==='G'?'g':'i'}">${m.c==='G'?'−':'+'}${eur(m.a)}</span></label>`};
+  const L=openLayer(`<div class="topbar"><h1 style="font-size:22px">Importar ${esc(file.name)}</h1><button class="iconbtn" id="close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="kpis" style="margin-top:0"><div class="kpi"><div class="l">Nuevos</div><div class="v i">${news.length}</div><div class="s">se añadirán</div></div>
+      <div class="kpi"><div class="l">Repetidos</div><div class="v ${dups.length?'g':''}">${dups.length}</div><div class="s">ya los tienes: se saltan</div></div>
+      ${upd.length?`<div class="kpi"><div class="l">Actualizados</div><div class="v">${upd.length}</div><div class="s">versión más reciente</div></div>`:''}
+      ${errs.length?`<div class="kpi"><div class="l">No reconocidas</div><div class="v">${errs.length}</div><div class="s">filas que no se importan</div></div>`:''}</div>
+    <p class="muted" style="font-size:14px">Se compara cada fila con lo que ya tienes: mismo tipo e importe, y la misma fecha o a menos de 3 días (o el mismo año si alguna de las dos fechas es estimada o falta). Marca un repetido si de verdad es otro movimiento distinto.${nuevos.some(m=>m._nf)?' Las filas sin fecha se colocan el 31 de diciembre de su año; puedes cambiarles la fecha después.':''}</p>
+    ${dups.length?`<h2>Repetidos (no se importan)</h2><div class="list">${dups.map(m=>line(m,false)).join('')}</div>`:''}
+    ${news.length?`<h2>Nuevos</h2><div class="list">${news.slice(0,300).map(m=>line(m,true)).join('')}</div>${news.length>300?`<div class="muted" style="margin-top:6px">Y ${news.length-300} más.</div>`:''}`:''}
+    ${errs.length?`<h2>Filas no reconocidas</h2><div class="card" style="font-size:13px">${errs.slice(0,100).map(e=>`<div style="padding:5px 0;border-top:1px solid var(--line)"><b>${e.hoja?esc(e.hoja)+' · ':''}fila ${e.fl}</b>: ${esc(e.why)}<br><span class="muted">${esc(e.show)}</span></div>`).join('')}</div>`:''}
+    <div class="savebar" style="bottom:calc(12px + env(safe-area-inset-bottom,0px))"><button class="btn" id="go"></button></div>`);
+  const lbl=()=>{$('#go',L).textContent=sel.size||upd.length?`Importar ${sel.size} ${sel.size===1?'movimiento':'movimientos'}${upd.length?` y actualizar ${upd.length}`:''}`:'Nada que importar';$('#go',L).disabled=!sel.size&&!upd.length};lbl();
+  $$('[data-sid]',L).forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.sid):sel.delete(c.dataset.sid);lbl()});
+  $('#close',L).onclick=closeLayer;$('#go',L).onclick=()=>{closeLayer();apply(nuevos.filter(m=>sel.has(m.id)))}}
+
+/* ============ vista: año ============ */
+let RY=new Date().getFullYear();const RD={c:'G',x:false,n:40};
+function viewResumen(){charts.forEach(c=>c.dispose());charts=[];const V=$('#view');const years=[...new Set(live().map(yearOf))].sort((a,b)=>b-a);if(!years.includes(RY))RY=years[0];
+  const st=yearStats(RY),sd=saldo(RY),nx=S.data.config.saldos?.[String(RY+1)];const cur=RY===new Date().getFullYear();
+  const fin=sd.ini!=null?sd.ini+st.I-st.G:null;const real=nx?.ini??null;const desv=real!=null&&fin!=null?real-fin:null;
+  const av=(S.data.config.avisosAño||{})[RY];const imps=S.cache.imps;
+  const pct=(a,b)=>b?(Math.round(a/b*1000)/10).toLocaleString('es-ES')+' %':'—';
+  const ahorro=st.I-st.G, ahorroH=st.Ih-st.Gh;
+  const presu=(S.data.config.presupuesto||{})[String(RY)]||{};
+  const XI=XF.inc?1:0;
+  const gImp=Object.entries(st.gImp).map(([k,v])=>({k,...v,x:v.x*XI,t:v.h+v.x*XI})).filter(g=>g.t>0).sort((a,b)=>b.t-a.t);const maxG=Math.max(1,...gImp.map(g=>Math.max(g.t,presu[g.k]||0)));
+  const iImp=Object.entries(st.iImp).map(([k,v])=>({k,...v,x:v.x*XI,t:v.h+v.x*XI})).filter(g=>g.t>0).sort((a,b)=>b.t-a.t);
+  const rs=reales().filter(r=>+r.f.slice(0,4)===RY),lastReal=rs[rs.length-1];const maxI=Math.max(1,...iImp.map(g=>g.t));
+  const reglas=S.data.config.reglas;const base=st.Ih||1;
+  V.innerHTML=topbar('Año')+`<div class="years">${years.map(y=>`<button class="chip sm" data-y="${y}" aria-pressed="${y===RY}">${y}</button>`).join('')}</div>
+  ${xchips()}
+  <div class="flow">
+    <div class="line"><span>Dinero al empezar ${RY} ${sd.est&&sd.ini!=null?'<span class="muted" style="font-size:13px">(estimado)</span>':''} <button class="iconbtn" style="width:32px;height:32px;display:inline-grid;vertical-align:middle" id="editini" aria-label="Editar dinero de inicio"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></span><span class="num">${sd.ini!=null?eur(sd.ini):'—'}</span></div>
+    <div class="line" ${dr(`Ingresos ${RY}`,m=>yearOf(m)===RY&&m.c==='I')}><span><span>Ingresos</span><br><span class="muted" style="font-size:13px">habituales ${eur0(st.Ih)} · extra ${eur0(st.Ix)}</span></span><span class="num i">+${eur(st.I)}</span></div>
+    <div class="line" ${dr(`Gastos ${RY}`,m=>yearOf(m)===RY&&m.c==='G')}><span><span>Gastos</span><br><span class="muted" style="font-size:13px">habituales ${eur0(st.Gh)} · extra ${eur0(st.Gx)}</span></span><span class="num g">−${eur(st.G)}</span></div>
+    <div class="line end" ${dr(`Movimientos de ${RY}`,m=>yearOf(m)===RY,'Dinero al empezar + estos ingresos − estos gastos')}><span><span>${cur?'Dinero hoy (calculado)':'Dinero al terminar (calculado)'}</span></span><span class="num">${fin!=null?(cur?secret(eur(fin),'•••••• €'):eur(fin)):'—'}</span></div>
+    ${cur&&fin!=null?`<div style="margin-top:8px">${slider()}</div>`:''}
+    ${desv!=null?`<div class="note">Al empezar ${RY+1} tenías <b>${eur(real)}</b>: ${Math.abs(desv)<5000?'':'<b>'}${desv>=0?'+':''}${eur(desv)}${Math.abs(desv)<5000?'':'</b>'} que el registro no explica (movimientos sin anotar, intereses, traspasos…).</div>`:''}
+    ${lastReal?realBlock(lastReal):''}
+    <button class="btn ghost sm" id="addreal" style="margin-top:12px;width:100%">Anotar dinero real y ver desviación</button>
+    ${sd.est&&sd.ini!=null?`<div class="note">Inicio estimado hacia atrás desde el dato de ${sd.from}. ${RY===2016?'Poco fiable: 2016 no tiene ingresos registrados.':''}</div>`:''}
+  </div>
+  ${av?`<div class="notice">${esc(av)}. Las cifras de este año están incompletas.</div>`:''}
+  ${cur?cushionCard():''}
+  <div class="kpis">
+    <div class="kpi" ${dr(`Ingresos y gastos ${RY}`,m=>yearOf(m)===RY,'Ahorro = ingresos − gastos')}><div class="l">Ahorro del año</div><div class="v ${ahorro>=0?'i':'g'}">${eur0(ahorro)}</div><div class="s">${pct(ahorro,st.I)} de lo ingresado</div></div>
+    <div class="kpi" ${dr(`Habituales ${RY}`,m=>yearOf(m)===RY&&!m.x,'Ingresos y gastos sin extraordinarios')}><div class="l">Ahorro sin extras</div><div class="v ${ahorroH>=0?'i':'g'}">${eur0(ahorroH)}</div><div class="s">${pct(ahorroH,st.Ih)} · ${eur0(ahorroH/st.months)}/mes</div></div>
+    <div class="kpi" ${dr(`Gasto habitual ${RY}`,m=>yearOf(m)===RY&&m.c==='G'&&!m.x,`Repartido en ${st.months} meses`)}><div class="l">Gasto habitual medio</div><div class="v g">${eur0(st.Gh/st.months)}<span style="font-size:14px">/mes</span></div><div class="s">sobre ${st.months} ${st.months===1?'mes':'meses'}</div></div>
+    <div class="kpi" ${dr(`Gasto extraordinario ${RY}`,m=>yearOf(m)===RY&&m.c==='G'&&m.x)}><div class="l">Gasto extraordinario</div><div class="v g">${eur0(st.Gx)}</div><div class="s">${pct(st.Gx,st.G)} del gasto · ${pct(st.Gx,st.Ih)} de ingresos hab.</div>
+      <div class="split"><span style="width:${st.G?st.Gh/st.G*100:0}%;background:var(--gasto)"></span><span class="hatch-g" style="flex:1"></span></div></div>
+  </div>
+  <h2>Mes a mes</h2><div class="card"><div class="chart" id="cm"></div><div class="legend"><span><i style="background:var(--ingreso)"></i>Ingreso habitual</span><span><i class="hatch-i"></i>Ingreso extra</span><span><i style="background:var(--gasto)"></i>Gasto habitual</span><span><i class="hatch-g"></i>Gasto extra</span>${sd.ini!=null?'<span><i style="background:var(--accent);height:3px"></i>Dinero</span>':''}</div></div>
+  <h2>En qué se fue el dinero</h2><div class="card bars">${gImp.map(g=>{const i=imps[g.k]||{n:g.k,col:'#888'};const comp=st.comp[g.k];const bud=presu[g.k];
+    return `<button class="b tap" data-di="${g.k}"><span>${esc(nice(i.n))}${comp?`<br><span class="muted" style="font-size:12px">neto ${eur0(g.t-comp)} tras ${eur0(comp)} de ingresos</span>`:''}</span>
+    <div class="track"><span style="width:${g.h/maxG*100}%;background:var(--gasto)"></span><span class="hatch-g" style="width:${g.x/maxG*100}%"></span>${bud?`<span class="bud" style="left:${bud/maxG*100}%" title="Previsión ${eur0(bud)}"></span>`:''}</div>
+    <span class="v">${eur0(g.t)} ›</span></button>`}).join('')||'<div class="empty">Sin gastos este año.</div>'}
+    ${Object.keys(presu).length?'<div class="legend"><span><i style="background:var(--ink);width:2px"></i>Previsión del año</span></div>':''}</div>
+  <h2>De dónde vino</h2><div class="card bars">${iImp.map(g=>{const i=imps[g.k]||{n:g.k};return `<button class="b tap" data-di="${g.k}"><span>${esc(nice(i.n))}</span><div class="track"><span style="width:${g.h/maxI*100}%;background:var(--ingreso)"></span><span class="hatch-i" style="width:${g.x/maxI*100}%"></span></div><span class="v">${eur0(g.t)} ›</span></button>`}).join('')||'<div class="empty">Sin ingresos registrados este año.</div>'}</div>
+  ${ctCard(RY)}
+  <h2>Detalle del año</h2>
+  <div class="chips wrap" style="margin-bottom:4px">${[['G','Gastos'],['I','Ingresos'],['','Todos']].map(([v,l])=>`<button class="chip sm" data-rd="${v}" aria-pressed="${RD.c===v}">${l}</button>`).join('')}
+    ${XF.inc?`<button class="chip sm" data-rx="1" aria-pressed="${RD.x}">Solo extraordinarios</button>`:''}</div>
+  ${(()=>{const all=live().filter(m=>yearOf(m)===RY&&(!RD.c||m.c===RD.c)&&(!RD.x||m.x)&&(XF.inc||!m.x)).sort(byRecent);
+    return (all.length?groupedList(all.slice(0,RD.n)):'<div class="empty">No hay movimientos.</div>')+(all.length>RD.n?`<button class="btn ghost" id="rdmore" style="margin-top:12px">Mostrar más (${(all.length-RD.n).toLocaleString('es-ES')} restantes)</button>`:'')})()}
+  <h2>Gastos más relevantes</h2><div class="list">${live().filter(m=>yearOf(m)===RY&&m.c==='G'&&(XF.inc||!m.x)).sort((a,b)=>b.a-a.a).slice(0,10).map(mvRow).join('')}</div>
+  ${st.gX.length&&XF.inc?`<h2>Gastos extraordinarios</h2><div class="list">${st.gX.map(mvRow).join('')}</div>`:''}
+  ${st.iX.length&&XF.inc?`<h2>Ingresos extraordinarios</h2><div class="list">${st.iX.map(mvRow).join('')}</div>`:''}
+  <h2>Regla de reparto (sin extras)</h2><div class="card bars">${reglas.map(r=>{const v=r.n==='Ahorro'?Math.max(0,st.Ih-st.Gh):(st.regla[r.n]||0);const p=v/base*100;
+    return `<div class="b" ${r.n==='Ahorro'?dr(`Habituales ${RY}`,m=>yearOf(m)===RY&&!m.x,'Ahorro = ingresos habituales − gastos habituales'):dr(`${r.n} · ${RY}`,m=>yearOf(m)===RY&&m.c==='G'&&!m.x&&m.r===r.n,'Gastos habituales con esta regla')}><span>${esc(r.n)}<br><span class="muted" style="font-size:12px">ideal ${r.ideal} %</span></span><div class="track"><span style="width:${Math.min(100,p)}%;background:${r.n==='Ahorro'?'var(--ingreso)':'var(--accent)'}"></span><span class="bud" style="left:${r.ideal}%"></span></div><span class="v">${Math.round(p)} %</span></div>`}).join('')}
+    ${st.regla['Sin regla']?`<div class="muted" style="font-size:13px;margin-top:6px">Sin regla asignada: <b ${dr(`Sin regla · ${RY}`,m=>yearOf(m)===RY&&m.c==='G'&&!m.x&&!m.r)}>${eur0(st.regla['Sin regla'])}</b>.</div>`:''}
+    <div class="muted" style="font-size:12px;margin-top:6px">Porcentaje sobre ingresos habituales (${eur0(st.Ih)}).</div></div>
+  ${Object.keys(st.dom).length?`<h2>Domiciliaciones registradas</h2><div class="card"><table class="tb">${Object.entries(st.dom).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<tr ${dr(`${nice(TIPO(t)?.n)} · ${RY}`,m=>yearOf(m)===RY&&m.t===t)}><td>${esc(nice(IMP(impOf(t))?.n))} › ${esc(nice(TIPO(t)?.n))}</td><td>${n} ${n===1?'vez':'veces'}</td></tr>`).join('')}</table></div>`:''}
+  <div style="height:20px"></div>`;
+  updateSync();
+  const keepY=fn=>()=>{const y=scrollY;fn();viewResumen();scrollTo(0,y)};
+  $$('[data-y]').forEach(b=>b.onclick=()=>{RY=+b.dataset.y;RD.n=40;viewResumen()});
+  $$('[data-rd]').forEach(b=>b.onclick=keepY(()=>{RD.c=b.dataset.rd;RD.n=40}));$$('[data-rx]').forEach(b=>b.onclick=keepY(()=>{RD.x=!RD.x;RD.n=40}));
+  $('#rdmore')?.addEventListener('click',keepY(()=>{RD.n+=100}));
+  $$('.mv').forEach(b=>b.onclick=()=>editMov(S.data.movs.find(m=>m.id===b.dataset.id),viewResumen));
+  bindX(viewResumen);bindSlides();bindCt(RY,()=>{const y=scrollY;viewResumen();scrollTo(0,y)});$$('[data-di]').forEach(b=>b.onclick=()=>desglose(b.dataset.di,RY));$('#addreal').onclick=()=>realModal(viewResumen);
+  $('#editini').onclick=()=>{const v=prompt(`Dinero al empezar ${RY} (€):`,sd.ini!=null&&!sd.est?NUM2.format(sd.ini/100).replace(/\./g,''):'');if(v===null)return;
+    const s=S.data.config.saldos=S.data.config.saldos||{};if(v.trim()==='')delete s[RY];else s[RY]={ini:centsOf(v.replace(/\./g,'')),fuente:'usuario'};S.data.config.cu=now();touch();viewResumen()};
+  const g=cssv('--gasto'),i=cssv('--ingreso'),ac=cssv('--accent');let acc=sd.ini;
+  const money=st.mon.map(m=>{if(acc==null)return null;acc+=m.ih+m.ix-m.gh-m.gx;return e0(acc)});
+  const CM=mkChart('cm',{xAxis:{type:'category',data:MES3,axisLine:{lineStyle:{color:cssv('--line')}},axisTick:{show:false}},
+    yAxis:[{type:'value',axisLabel:{formatter:v=>v>=1000||v<=-1000?(v/1000)+'k':v},splitLine:{lineStyle:{color:cssv('--line'),type:'dashed'}}},{type:'value',position:'right',axisLabel:{color:cssv('--accent'),formatter:v=>Math.abs(v)>=1000?(v/1000)+'k':v},splitLine:{show:false}}],
+    series:[{name:'Ingreso habitual',type:'bar',stack:'i',data:st.mon.map(m=>e0(m.ih)),itemStyle:{color:i},barGap:'10%',barMaxWidth:16},
+      {name:'Ingreso extra',type:'bar',stack:'i',data:st.mon.map(m=>e0(m.ix*XI)),itemStyle:{color:i,decal}},
+      {name:'Gasto habitual',type:'bar',stack:'g',data:st.mon.map(m=>e0(m.gh)),itemStyle:{color:g},barMaxWidth:16},
+      {name:'Gasto extra',type:'bar',stack:'g',data:st.mon.map(m=>e0(m.gx*XI)),itemStyle:{color:g,decal}},
+      ...(sd.ini!=null&&(!cur||moneyOpen())?[{name:'Dinero',type:'line',yAxisIndex:1,data:money,smooth:.3,symbol:'none',lineStyle:{color:ac,width:2.5},itemStyle:{color:ac}}]:[])],legend:{show:false},aria:{enabled:true,decal:{show:false}}});
+  const SM={'Ingreso habitual':['I',0],'Ingreso extra':['I',1],'Gasto habitual':['G',0],'Gasto extra':['G',1]};
+  const inM=i=>m=>yearOf(m)===RY&&monthIdx(m,RY)===i;
+  onChart(CM,p=>{const s=SM[p.seriesName],i=p.dataIndex;if(s)drill(`${p.seriesName} · ${cap(MESES[i])} ${RY}`,m=>inM(i)(m)&&m.c===s[0]&&!!m.x===!!s[1]);else drill(`${cap(MESES[i])} ${RY}`,m=>inM(i)(m)&&(XF.inc||!m.x))},
+    i=>drill(`${cap(MESES[i])} ${RY}`,m=>inM(i)(m)&&(XF.inc||!m.x)))}
+/* ============ vista: evolución ============ */
+const AF={habOnly:false,metric:'G'};
+function fuelStats(){const r={};for(const m of live()){if(!isFuel(m.t)||!m.v||!(m.k>0))continue;const e=m.a/m.k,lp=m.l?m.l/m.k*100:null;
+    if(e<1||e>40)continue;const y=yearOf(m),k=m.v;const o=(r[k]=r[k]||{})[y]=(r[k][y]||{a:0,k:0,l:0,kl:0,n:0});o.a+=m.a;o.k+=m.k;o.n++;if(lp&&lp>2&&lp<30){o.l+=m.l;o.kl+=m.k}}
+  return r}
+function viewAnalisis(){charts.forEach(c=>c.dispose());charts=[];const V=$('#view');const years=[...new Set(live().map(yearOf))].sort((a,b)=>a-b);const ST=years.map(yearStats);
+  const imps=S.data.config.imps.filter(i=>i.c===AF.metric);
+  const val=(st,k)=>{const o=(AF.metric==='G'?st.gImp:st.iImp)[k];return o?(XF.inc?o.h+o.x:o.h):0};
+  const II=s=>XF.inc?s.I:s.Ih,GG=s=>XF.inc?s.G:s.Gh;
+  const totals=imps.map(i=>({i,t:ST.reduce((s,st)=>s+val(st,i.id),0)})).filter(x=>x.t>0).sort((a,b)=>b.t-a.t);
+  const maxCell=Math.max(1,...totals.flatMap(x=>ST.map(st=>val(st,x.i.id))));
+  const fs=fuelStats();const vehs=S.data.config.vehs.filter(v=>fs[v.id]);
+  V.innerHTML=topbar('Evolución')+`${xchips()}${cushionCard(true)}
+  <h2 style="margin-top:18px">Dinero, año a año</h2><div class="card"><div class="chart" id="c1" style="height:300px"></div></div>
+  <div class="card scrollx" style="margin-top:10px"><table class="tb"><tr><th>Año</th><th>Inicio</th><th>Ingresos${XF.inc?'':' hab.'}</th><th>Gastos${XF.inc?'':' hab.'}</th><th>Ahorro${XF.inc?'':' hab.'}</th><th>Fin calc.</th><th>Gasto hab./mes</th></tr>
+  ${ST.map(st=>{const sd=saldo(st.y);const fin=sd.ini!=null?sd.ini+st.I-st.G:null;return `<tr><td><b>${st.y}</b></td><td>${sd.ini!=null?eur0(sd.ini)+(sd.est?'*':''):'—'}</td><td class="i" ${dr(`Ingresos ${st.y}`,m=>yearOf(m)===st.y&&m.c==='I'&&(XF.inc||!m.x))}>${eur0(II(st))}</td><td class="g" ${dr(`Gastos ${st.y}`,m=>yearOf(m)===st.y&&m.c==='G'&&(XF.inc||!m.x))}>${eur0(GG(st))}</td><td class="${II(st)-GG(st)>=0?'i':'g'}" ${dr(`Ingresos y gastos ${st.y}`,m=>yearOf(m)===st.y&&(XF.inc||!m.x),'Ahorro = ingresos − gastos')}>${eur0(II(st)-GG(st))}</td><td>${fin!=null?(st.y===CY()?secret(eur0(fin)):eur0(fin)):'—'}</td><td ${dr(`Gasto habitual ${st.y}`,m=>yearOf(m)===st.y&&m.c==='G'&&!m.x,`Repartido en ${st.months} meses`)}>${eur0(st.Gh/st.months)}</td></tr>`}).join('')}</table>
+  <div class="muted" style="font-size:12px;margin-top:6px">* estimado hacia atrás. 2016 sin ingresos.</div></div>
+  <h2>Habitual frente a extraordinario</h2><div class="card"><div class="chart" id="c2"></div><div class="legend"><span><i style="background:var(--gasto)"></i>Gasto habitual</span><span><i class="hatch-g"></i>Gasto extra</span><span><i style="background:var(--ingreso)"></i>Ingreso habitual</span><span><i class="hatch-i"></i>Ingreso extra</span></div></div>
+  <h2>Por imputación</h2>
+  <div class="chips wrap" style="margin-bottom:10px"><button class="chip sm" data-m="G" aria-pressed="${AF.metric==='G'}">Gastos</button><button class="chip sm" data-m="I" aria-pressed="${AF.metric==='I'}">Ingresos</button>
+</div>
+  <div class="card"><div class="chart" id="c3" style="height:340px"></div></div>
+  <div class="card scrollx" style="margin-top:10px"><table class="tb"><tr><th>Imputación</th>${years.map(y=>`<th>${y}</th>`).join('')}</tr>
+  ${totals.map(({i})=>`<tr><td>${esc(nice(i.n))}</td>${ST.map(st=>{const v=val(st,i.id);const a=v/maxCell;return `<td ${v?`data-di="${i.id}" data-dy="${st.y}"`:''} style="background:color-mix(in srgb,${AF.metric==='G'?'var(--gasto)':'var(--ingreso)'} ${Math.round(a*55)}%,transparent)">${v?eur0(v):''}</td>`}).join('')}</tr>`).join('')}</table></div>
+  <h2>Vehículos: coste y consumo cada 100 km</h2>
+  ${vehs.length?`<div class="card"><h3>€ cada 100 km</h3><div class="chart" id="c4"></div></div><div class="card" style="margin-top:10px"><h3>Litros cada 100 km</h3><div class="chart" id="c5"></div></div>
+  <div class="muted" style="font-size:13px;margin-top:6px">Solo repostajes con km anotados (o extraídos de la descripción). Se descartan valores imposibles.</div>`:'<div class="empty">Anota km en los repostajes para ver esta evolución.</div>'}
+  <div style="height:20px"></div>`;
+  updateSync();
+  $$('[data-m]').forEach(b=>b.onclick=()=>{AF.metric=b.dataset.m;viewAnalisis()});$$('td[data-di]').forEach(td=>td.onclick=()=>desglose(td.dataset.di,+td.dataset.dy));bindX(viewAnalisis);bindSlides();
+  const g=cssv('--gasto'),i=cssv('--ingreso'),ac=cssv('--accent'),ink=cssv('--ink'),ln=cssv('--line');const Y=years.map(String);
+  const ax={type:'category',data:Y,axisTick:{show:false},axisLine:{lineStyle:{color:ln}}};
+  const yv={type:'value',axisLabel:{formatter:v=>Math.abs(v)>=1000?(v/1000)+'k':v},splitLine:{lineStyle:{color:ln,type:'dashed'}}};
+  const C1=mkChart('c1',{grid:{left:8,right:8,top:52,bottom:8,containLabel:true},xAxis:ax,yAxis:yv,series:[{name:XF.inc?'Ingresos':'Ingresos hab.',type:'bar',data:ST.map(s=>e0(II(s))),itemStyle:{color:i},barMaxWidth:18},{name:XF.inc?'Gastos':'Gastos hab.',type:'bar',data:ST.map(s=>e0(GG(s))),itemStyle:{color:g},barMaxWidth:18},
+    {name:'Dinero al empezar',type:'line',data:ST.map(s=>{const sd=saldo(s.y);return sd.ini!=null?e0(sd.ini):null}),symbolSize:7,lineStyle:{color:ac,width:2.5},itemStyle:{color:ac}},
+    {name:'Ahorro',type:'line',data:ST.map(s=>e0(II(s)-GG(s))),symbolSize:6,lineStyle:{color:ink,type:'dashed',width:1.5},itemStyle:{color:ink}}]});
+  const C2=mkChart('c2',{xAxis:ax,yAxis:yv,legend:{show:false},series:[{name:'Gasto habitual',type:'bar',stack:'g',data:ST.map(s=>e0(s.Gh)),itemStyle:{color:g},barMaxWidth:18},{name:'Gasto extra',type:'bar',stack:'g',data:ST.map(s=>e0(s.Gx)),itemStyle:{color:g,decal}},
+    {name:'Ingreso habitual',type:'bar',stack:'i',data:ST.map(s=>e0(s.Ih)),itemStyle:{color:i},barMaxWidth:18},{name:'Ingreso extra',type:'bar',stack:'i',data:ST.map(s=>e0(s.Ix)),itemStyle:{color:i,decal}}],aria:{enabled:true,decal:{show:false}}});
+  const top=totals.slice(0,9),rest=totals.slice(9);
+  const C3=mkChart('c3',{xAxis:ax,yAxis:yv,legend:{type:'scroll',top:0},grid:{left:8,right:8,top:40,bottom:8,containLabel:true},tooltip:{trigger:'axis',confine:true,backgroundColor:cssv('--surface'),borderColor:ln,textStyle:{color:ink},valueFormatter:v=>EUR0.format(v)},
+    series:[...top.map(({i:im})=>({name:nice(im.n),type:'bar',stack:'s',data:ST.map(s=>e0(val(s,im.id))),itemStyle:{color:im.col},barMaxWidth:22,emphasis:{focus:'series'}})),
+      ...(rest.length?[{name:'Resto',type:'bar',stack:'s',data:ST.map(s=>e0(rest.reduce((a,{i:im})=>a+val(s,im.id),0))),itemStyle:{color:'#9A9A9A'}}]:[])]});
+  const xo=m=>XF.inc||!m.x,inY=i=>m=>yearOf(m)===years[i];
+  onChart(C1,p=>{const i=p.dataIndex,n=p.seriesName;if(/^Ingresos/.test(n))drill(`Ingresos ${years[i]}`,m=>inY(i)(m)&&m.c==='I'&&xo(m));else if(/^Gastos/.test(n))drill(`Gastos ${years[i]}`,m=>inY(i)(m)&&m.c==='G'&&xo(m));else drill(`Ingresos y gastos ${years[i]}`,m=>inY(i)(m)&&xo(m))},i=>drill(`Ingresos y gastos ${years[i]}`,m=>inY(i)(m)&&xo(m)));
+  const SM2={'Gasto habitual':['G',0],'Gasto extra':['G',1],'Ingreso habitual':['I',0],'Ingreso extra':['I',1]};
+  onChart(C2,p=>{const s=SM2[p.seriesName],i=p.dataIndex;if(s)drill(`${p.seriesName} · ${years[i]}`,m=>inY(i)(m)&&m.c===s[0]&&!!m.x===!!s[1])},i=>drill(`Ingresos y gastos ${years[i]}`,inY(i)));
+  onChart(C3,p=>{const i=p.dataIndex,t=top[p.seriesIndex];if(t)desglose(t.i.id,years[i]);else{const ids=new Set(rest.map(r=>r.i.id));drill(`Resto · ${years[i]}`,m=>inY(i)(m)&&ids.has(impOf(m.t))&&xo(m))}},
+    i=>drill(`${AF.metric==='G'?'Gastos':'Ingresos'} ${years[i]}`,m=>inY(i)(m)&&m.c===AF.metric&&xo(m)));
+  if(vehs.length){const vy=[...new Set(vehs.flatMap(v=>Object.keys(fs[v.id])))].sort();const pal=['#2BA9B4','#3D7DD8','#E8A33D','#8C6BD1','#D0638F'];
+    const ser=(f,unit)=>vehs.map((v,k)=>({name:v.n,type:'line',connectNulls:false,symbolSize:7,data:vy.map(y=>{const o=fs[v.id][y];const r=o?f(o):null;return r!=null?Math.round(r*100)/100:null}),lineStyle:{color:pal[k%5],width:2.5},itemStyle:{color:pal[k%5]}}));
+    const ax2={type:'category',data:vy,axisTick:{show:false},axisLine:{lineStyle:{color:ln}}},yv2={type:'value',scale:true,splitLine:{lineStyle:{color:ln,type:'dashed'}}};
+    const C4=mkChart('c4',{grid:{left:8,right:8,top:56,bottom:8,containLabel:true},xAxis:ax2,yAxis:yv2,series:ser(o=>o.k?o.a/o.k:null),tooltip:{trigger:'axis',valueFormatter:v=>v==null?'—':NUM2.format(v)+' €'}});
+    const C5=mkChart('c5',{grid:{left:8,right:8,top:56,bottom:8,containLabel:true},xAxis:ax2,yAxis:yv2,series:ser(o=>o.kl?o.l/o.kl*100:null),tooltip:{trigger:'axis',valueFormatter:v=>v==null?'—':NUM2.format(v)+' L'}});
+    for(const C of [C4,C5])onChart(C,p=>{const v=vehs[p.seriesIndex],y=+vy[p.dataIndex];if(v)drill(`${v.n} · repostajes ${y}`,m=>isFuel(m.t)&&m.v===v.id&&yearOf(m)===y&&m.k>0,'Solo los que tienen km anotados')})}}
+
+/* ============ vista: ajustes ============ */
+function viewAjustes(){const V=$('#view');const c=S.data.config;const years=[...new Set([...live().map(yearOf),new Date().getFullYear()])].sort((a,b)=>b-a);
+  const preview=/claude|claudeusercontent/.test(location.hostname);
+  V.innerHTML=topbar('Ajustes')+`
+  <h2 style="margin-top:6px">Seguridad</h2><div class="card">
+    <div class="setrow"><div>PIN de acceso<div class="d">Cifra los datos de este móvil y la copia de Drive.</div></div><button class="btn ghost sm" id="chpin">Cambiar</button></div>
+    <div class="setrow"><div>Desbloqueo con huella<div class="d" id="biod">${S.meta.bio?(S.meta.bio.mode==='prf'?'Activado · la huella descifra los datos':'Activado · protección media (este móvil no permite cifrar con la huella)'):'Usa la huella del móvil en lugar del PIN. El PIN sigue sirviendo.'}</div></div><button class="chip sm" id="bio" aria-pressed="${!!S.meta.bio}">${S.meta.bio?'Activada':'Activar'}</button></div>
+    <div class="setrow"><div>Código de recuperación<div class="d">${S.vault?.rec?`Creado el ${new Date(S.vault.recAt).toLocaleDateString('es-ES')}. Sirve si olvidas el PIN, también en otro móvil.`:'Si olvidas el PIN, este código recupera tus datos. Puedes enviártelo por correo.'}</div></div><button class="btn ghost sm" id="rec">${S.vault?.rec?'Crear otro':'Crear'}</button></div>
+    <div class="setrow"><div>Dinero de hoy<div class="d">Oculta el dinero calculado y el real del año en curso hasta que deslices para verlo (se vuelve a ocultar a los 30 s).</div></div><select class="t" style="width:auto" id="moneym"><option value="hide" ${moneyHidden()?'selected':''}>Deslizar para ver</option><option value="show" ${moneyHidden()?'':'selected'}>Mostrar siempre</option></select></div>
+    <div class="setrow"><div>Bloqueo automático<div class="d">Tras este tiempo sin usar la app.</div></div><select class="t" style="width:auto" id="lockm">${[1,2,5,15,30].map(n=>`<option value="${n}" ${+S.meta.lockMin===n?'selected':''}>${n} min</option>`).join('')}</select></div>
+    <div class="setrow"><div>Tema</div><select class="t" style="width:auto" id="theme">${[['','Automático'],['light','Claro'],['dark','Oscuro']].map(([v,l])=>`<option value="${v}" ${(S.meta.theme||'')===v?'selected':''}>${l}</option>`).join('')}</select></div></div>
+  <h2>Google Drive</h2><div class="card">
+    ${preview?`<div class="notice" style="margin-top:0">En esta vista previa Google está bloqueado. La sincronización funciona en la app instalada desde tu propia dirección (ver instrucciones).</div>`:''}
+    ${CLIENT_ID_FIJO?`<div class="setrow"><div>Client ID<div class="d">Fijado en la app · …${esc(CLIENT_ID_FIJO.slice(-30))}</div></div></div>`:
+     `<div class="setrow" style="display:block"><label class="lbl" for="cid">Client ID de Google</label><input class="t" id="cid" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(S.meta.clientId||'')}" placeholder="123456789-abc….apps.googleusercontent.com">
+     <div class="d" id="cidmsg" style="margin-top:6px">${S.meta.clientId?(cidOk(cleanCid(S.meta.clientId))?'Formato correcto. Termina en …'+esc(cleanCid(S.meta.clientId).split('.')[0].slice(-8)):'<span class="g">'+esc(CID_MAL)+'</span>'):''}</div></div>`}
+    <div class="setrow"><div>Estado<div class="d ${S.meta.syncState==='err'?'g':''}" id="dstat">${esc(Drive.status||S.meta.syncMsg||(S.meta.lastSync?'Última sincronización '+new Date(S.meta.lastSync).toLocaleString('es-ES'):'Sin sincronizar'))} · ${pending()} ${pending()===1?'cambio pendiente':'cambios pendientes'}</div></div><button class="btn sm" id="dsync">Sincronizar</button></div>
+    <div class="setrow" style="display:block"><div class="row" style="justify-content:space-between"><div style="flex:1">Copia diaria en Excel<div class="d">${S.meta.lastBackupAt?`Última: ${new Date(S.meta.lastBackupAt).toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'short'})}${S.meta.backupSize?` · ${Math.round(S.meta.backupSize/1024)} KB`:''}`:'Aún no se ha hecho ninguna'}${S.meta.backupErr?`<br><span class="g">${esc(S.meta.backupErr)}</span>`:''}</div></div>
+      <button class="chip sm" id="bkon" aria-pressed="${Backup.on()}" style="flex:none">${Backup.on()?'Activada':'Desactivada'}</button></div>
+      <div class="d" style="margin-top:6px">Se guarda en tu Drive, en la carpeta «${BK_FOLDER}»: un Excel por día (se actualiza si cambias algo ese día). Se conservan los 30 últimos y el primero de cada mes.</div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" id="bknow">Hacer copia ahora</button>${S.meta.backupFolder?`<a class="btn ghost sm" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/${esc(S.meta.backupFolder)}">Abrir la carpeta</a>`:''}</div></div>
+    ${S.meta.driveConflict?`<div class="setrow" style="display:block"><div class="d" style="margin-bottom:8px">La copia de Drive se creó en otro dispositivo con otro PIN. Al unirla se juntan los movimientos de ambos sin perder ninguno, y este móvil pasa a usar el PIN del otro dispositivo.</div>
+      <button class="btn" id="djoin">Unir con la copia de Drive</button><button class="btn danger sm" id="dover" style="margin-top:10px;width:100%">Sustituir Drive por este móvil (se pierde lo del otro dispositivo)</button></div>`:''}</div>
+  <h2>Dinero al empezar cada año</h2><div class="card">${years.map(y=>{const s=c.saldos?.[y];return `<div class="setrow"><span>${y}</span><input class="t num" style="width:150px;text-align:right" inputmode="decimal" data-sy="${y}" value="${s?NUM2.format(s.ini/100).replace(/\./g,''):''}" placeholder="${(()=>{const e=saldo(y);return e.ini!=null?'≈ '+NUM2.format(e.ini/100):'—'})()}"></div>`}).join('')}</div>
+  <h2>Dinero real anotado</h2><div class="card">${reales().some(r=>+r.f.slice(0,4)===CY())?`<div style="margin-bottom:6px">${slider()}</div>`:''}${reales().reverse().map(r=>{const c=moneyAt(r.f),d=c!=null?r.a-c:null;const sc=+r.f.slice(0,4)===CY()?secret:(h=>h);return `<div class="setrow"><div>${fmtDate(r.f)} · <b>${sc(eur(r.a))}</b><div class="d">${r.n?esc(r.n)+' · ':''}calculado ${c!=null?sc(eur(c)):'—'}${d!=null?` · desviación ${sc((d>=0?'+':'')+eur(d))}`:''}</div></div><button class="btn danger sm" data-rdel="${r.id}">Quitar</button></div>`}).join('')||'<div class="muted" style="font-size:14px">Aún no has anotado ninguno.</div>'}
+    <button class="btn ghost sm" id="addreal2" style="margin-top:10px;width:100%">Anotar dinero real</button></div>
+  <h2>Imputaciones y tipos</h2><div class="card">${['G','I'].map(cl=>`<h3 style="margin-top:6px">${cl==='G'?'Gastos (Con.Gas.)':'Ingresos (Con.Ing.)'}</h3>`+c.imps.filter(i=>i.c===cl).sort((a,b)=>a.o-b.o).map(i=>`<details class="cfg"><summary><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${i.col};margin-right:8px"></span>${esc(nice(i.n))}${i.act?'':' <span class="muted">· inactiva</span>'}</summary>
+     ${c.tipos.filter(t=>t.i===i.id).map(t=>`<div class="cfgt"><span>${esc(nice(t.n))}</span>
+       ${cl==='G'?`<select class="t" style="min-height:36px;padding:4px 8px;width:auto" data-tr="${t.id}"><option value="">Sin regla</option>${c.reglas.filter(r=>r.n!=='Ahorro').map(r=>`<option ${t.regla===r.n?'selected':''}>${esc(r.n)}</option>`).join('')}</select>`:'<span></span>'}
+       <span class="row" style="gap:6px;flex:none"><button class="chip sm" data-tx="${t.id}" aria-pressed="${!!t.x}">Extra</button><button class="chip sm" data-ta="${t.id}" aria-pressed="${!!t.act}">Activo</button></span></div>`).join('')}
+     <div class="row" style="margin-top:8px"><input class="t" placeholder="Nuevo tipo" data-newt="${i.id}"><button class="btn ghost sm" data-addt="${i.id}" style="flex:none">Añadir</button></div>
+     <div class="row" style="margin-top:8px;justify-content:flex-start;gap:6px"><button class="chip sm" data-ia="${i.id}" aria-pressed="${!!i.act}">Imputación activa</button>${cl==='G'?`<button class="chip sm" data-iv="${i.id}" aria-pressed="${!!i.veh}">Es vehículo</button>`:''}</div></details>`).join('')).join('')}
+    <div class="row" style="margin-top:12px"><input class="t" id="nimp" placeholder="Nueva imputación"><select class="t" id="nimpc" style="width:auto;flex:none"><option value="G">Gasto</option><option value="I">Ingreso</option></select><button class="btn ghost sm" id="addimp" style="flex:none">Añadir</button></div>
+    <div class="muted" style="font-size:12px;margin-top:8px">Los cambios se aplican a los movimientos nuevos; los ya registrados conservan su regla y su marca de extraordinario.</div></div>
+  <h2>Vehículos</h2><div class="card">${c.vehs.map(v=>`<div class="setrow"><div>${esc(v.n)}<div class="d">${esc(nice(IMP(v.i)?.n||''))}${v.odo?` · cuentakm inicial ${v.odo.toLocaleString('es-ES')}`:''}</div></div><button class="chip sm" data-va="${v.id}" aria-pressed="${!!v.act}">Activo</button></div>`).join('')}
+    <div class="row" style="margin-top:10px"><input class="t" id="nveh" placeholder="Nuevo vehículo"><select class="t" id="nvehi" style="width:auto;flex:none">${c.imps.filter(i=>i.veh).map(i=>`<option value="${i.id}">${esc(nice(i.n))}</option>`).join('')}</select><button class="btn ghost sm" id="addveh" style="flex:none">Añadir</button></div></div>
+  <h2>Datos</h2><div class="card">
+    <div class="setrow"><div>${live().length.toLocaleString('es-ES')} movimientos<div class="d">${years.at(-1)}–${years[0]}</div></div></div>
+    <div class="setrow"><div>Importar archivo<div class="d">Una copia de la app (Excel o JSON) o una tabla tuya en Excel o CSV con columnas Fecha o Año, Imputación, Tipo, Importe y, si quieres, Descripción. Antes de añadir nada te enseña los que ya tienes repetidos.</div></div><label class="btn ghost sm">Elegir<input type="file" id="imp" accept=".json,.xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt" hidden></label></div>
+    <div class="setrow"><div>Descargar Excel<div class="d">El mismo Excel de la copia diaria, en este dispositivo.</div></div><button class="btn ghost sm" id="xlsdl">Descargar</button></div>
+    <div class="setrow"><div>Exportar copia<div class="d">JSON sin cifrar: guárdalo en un lugar seguro.</div></div><button class="btn ghost sm" id="exp">Exportar</button></div>
+    <div class="setrow"><div>Borrar todo en este móvil<div class="d">No afecta a la copia de Drive.</div></div><button class="btn danger sm" id="wipe">Borrar</button></div></div>
+  <div style="height:20px"></div>`;
+  updateSync();const cfgTouch=()=>{c.cu=now();reindex();touch()};
+  $('#chpin').onclick=()=>Lock.changePin();
+  $('#moneym').onchange=e=>{S.meta.money=e.target.value;S.openUntil=0;idb.set('meta',S.meta);toast(e.target.value==='show'?'El dinero de hoy se mostrará siempre':'El dinero de hoy queda oculto tras el deslizador');viewAjustes()};
+  bindSlides();
+  $('#lockm').onchange=e=>{S.meta.lockMin=+e.target.value;idb.set('meta',S.meta);armIdle()};
+  $('#theme').onchange=e=>{S.meta.theme=e.target.value;applyTheme();idb.set('meta',S.meta)};
+  $('#cid')?.addEventListener('change',e=>{const v=cleanCid(e.target.value);e.target.value=v;
+    if(v&&!cidOk(v)){$('#cidmsg').innerHTML='<span class="g">'+esc(CID_MAL)+'</span>';return}
+    S.meta.clientId=v;Drive.token=null;idb.set('meta',S.meta);Drive.init();updateSync();viewAjustes();if(v)toast('Client ID guardado')});
+  $('#dsync').onclick=async()=>{if(!Drive.ok())return toast(Drive.cid()?'Revisa el Client ID: el formato no es válido':'Pega primero el Client ID');await Drive.sync(false);viewAjustes()};
+  $('#djoin')?.addEventListener('click',()=>Drive.join());
+  $('#dover')?.addEventListener('click',async()=>{if(confirm('Se sobrescribirá la copia de Drive con los datos y el PIN de este móvil. ¿Seguir?')){await Drive.overwrite();viewAjustes()}});
+  $$('[data-sy]').forEach(inp=>inp.onchange=()=>{const y=inp.dataset.sy;c.saldos=c.saldos||{};if(!inp.value.trim())delete c.saldos[y];else c.saldos[y]={ini:centsOf(inp.value.replace(/\./g,'')),fuente:'usuario'};cfgTouch();toast('Guardado')});
+  $$('[data-tr]').forEach(s=>s.onchange=()=>{TIPO(s.dataset.tr).regla=s.value||null;cfgTouch()});
+  $$('[data-tx]').forEach(b=>b.onclick=()=>{const t=TIPO(b.dataset.tx);t.x=!t.x;b.setAttribute('aria-pressed',t.x);cfgTouch()});
+  $$('[data-ta]').forEach(b=>b.onclick=()=>{const t=TIPO(b.dataset.ta);t.act=!t.act;b.setAttribute('aria-pressed',t.act);cfgTouch()});
+  $$('[data-ia]').forEach(b=>b.onclick=()=>{const i=IMP(b.dataset.ia);i.act=!i.act;b.setAttribute('aria-pressed',i.act);cfgTouch()});
+  $$('[data-iv]').forEach(b=>b.onclick=()=>{const i=IMP(b.dataset.iv);i.veh=!i.veh;b.setAttribute('aria-pressed',i.veh);cfgTouch()});
+  $$('[data-addt]').forEach(b=>b.onclick=()=>{const iid=b.dataset.addt,inp=$(`[data-newt="${iid}"]`),n=inp.value.trim();if(!n)return;const i=IMP(iid);const id=`${i.c}:${i.n}:${n}`;
+    if(TIPO(id))return toast('Ese tipo ya existe');c.tipos.push(i.c==='G'?{id,c:'G',i:iid,n,act:true,regla:'Básico',x:false,dom:false}:{id,c:'I',i:iid,n,act:true,x:false,dom:false,trab:false,rec:false,emp:false,comp:null});cfgTouch();viewAjustes()});
+  $('#addimp').onclick=()=>{const n=$('#nimp').value.trim().replace(/\s+/g,'_'),cl=$('#nimpc').value;if(!n)return;const id=`${cl}:${n}`;if(IMP(id))return toast('Ya existe');
+    c.imps.push({id,c:cl,n,act:true,veh:false,col:'#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'8'),o:50});cfgTouch();viewAjustes()};
+  $$('[data-va]').forEach(b=>b.onclick=()=>{const v=S.cache.vehs[b.dataset.va];v.act=!v.act;b.setAttribute('aria-pressed',v.act);cfgTouch()});
+  $('#addveh').onclick=()=>{const n=$('#nveh').value.trim();if(!n)return;const odo=parseInt(prompt('Cuentakilómetros actual (opcional):')||'')||null;c.vehs.push({id:uid(),n,i:$('#nvehi').value,desde:todayISO(),hasta:null,act:true,odo});cfgTouch();viewAjustes()};
+  $('#bkon').onclick=()=>{S.meta.backup=Backup.on()?'off':'on';idb.set('meta',S.meta);viewAjustes()};
+  $('#bknow').onclick=()=>{if(!Drive.ok())return toast('Pega primero el Client ID de Google');toast('Preparando la copia…');Backup.run(false)};
+  $('#xlsdl').onclick=async()=>{if(!await loadXLSX())return toast('Necesitas conexión la primera vez');download(`Cuentas_${todayISO()}.xlsx`,buildWorkbook(),XMIME)};
+  $('#imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f,viewAjustes)};
+  $('#addreal2').onclick=()=>realModal(viewAjustes);
+  $$('[data-rdel]').forEach(b=>b.onclick=()=>{if(!confirm('¿Quitar este dato de dinero real?'))return;c.reales=c.reales.filter(r=>r.id!==b.dataset.rdel);cfgTouch();viewAjustes()});
+  $('#bio').onclick=async()=>{if(S.meta.bio){await Bio.off();toast('Huella desactivada');return viewAjustes()}
+    if(!await Bio.can())return toast('Este móvil o navegador no ofrece desbloqueo con huella');
+    try{const mode=await Bio.enroll();toast(mode==='prf'?'Huella activada':'Huella activada (protección media)');viewAjustes()}catch(e){toast('No se activó: '+(e.name==='NotAllowedError'?'cancelado':e.message))}};
+  $('#rec').onclick=async()=>{if(S.vault?.rec&&!confirm('El código anterior dejará de servir. ¿Crear uno nuevo?'))return;const code=await makeRecovery();touch();
+    const L=openLayer(`<div class="topbar"><h1>Código de recuperación</h1></div><p>Guárdalo fuera del móvil. Con él puedes entrar si olvidas el PIN, aquí o en otro dispositivo (restaurando desde Drive).</p>
+      <div class="card" style="text-align:center;font:800 24px/1.4 var(--f-num);letter-spacing:.04em;user-select:all;word-break:break-all">${code}</div>
+      <div style="display:grid;gap:10px;margin-top:16px"><a class="btn" style="text-align:center;text-decoration:none" href="mailto:?subject=${encodeURIComponent('Código de recuperación de Cuentas')}&body=${encodeURIComponent('Código de recuperación de la app Cuentas:\n\n'+code+'\n\nNo lo compartas con nadie.')}">Enviármelo por correo</a>
+      <button class="btn ghost" id="ccopy">Copiar</button><button class="btn ghost" id="cok">Ya lo he guardado</button></div>
+      <p class="muted" style="font-size:13px">Quien tenga este código y tu copia de Drive podría leer tus datos: trátalo como una contraseña.</p>`);
+    $('#ccopy',L).onclick=()=>navigator.clipboard?.writeText(code).then(()=>toast('Copiado'));$('#cok',L).onclick=()=>{closeLayer();viewAjustes()}};
+  $('#exp').onclick=()=>download(`cuentas-copia-${todayISO()}.json`,JSON.stringify({formato:'finanzas-v1',generado:new Date().toISOString(),config:S.data.config,movs:S.data.movs}),'application/json');
+  $('#wipe').onclick=async()=>{if(!confirm('¿Borrar todos los datos y el PIN de este móvil?'))return;await idb.del('data');await idb.del('vault');location.reload()}}
+
+/* ============ arranque ============ */
+function applyTheme(){const t=S.meta?.theme;t?document.documentElement.setAttribute('data-theme',t):document.documentElement.removeAttribute('data-theme');if(S.data)route()}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(S.data&&!S.meta.theme)route()});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+Lock.boot().then(()=>{if(S.meta.theme)document.documentElement.setAttribute('data-theme',S.meta.theme)});
+</script>
+</body>
+</html>

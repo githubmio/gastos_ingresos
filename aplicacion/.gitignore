@@ -1,0 +1,16 @@
+no\ subir\ a\ git/
+# Tus datos NUNCA deben subirse a GitHub (la web es pública).
+historico.json
+*.json
+!manifest.webmanifest
+cuentas-copia-*.json
+Cuentas_*.xlsx
+*.xlsx
+*.xls
+*.ods
+*.csv
+*.tsv
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
