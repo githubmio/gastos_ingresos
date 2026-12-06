@@ -1,4 +1,3 @@
-no\ subir\ a\ git/
 # Tus datos NUNCA deben subirse a GitHub (la web es pública).
 historico.json
 *.json
@@ -14,3 +13,4 @@ Cuentas_*.xlsx
 # Archivos del sistema
 .DS_Store
 Thumbs.db
+Gastos ingresos– Documentación técnica.pdf

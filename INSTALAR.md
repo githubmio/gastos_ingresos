@@ -39,7 +39,7 @@ Los datos del móvil están ligados a la dirección web: la app de GitHub empiez
 1. Desbloquéala con conexión y pulsa la píldora de arriba o *Ajustes → Google Drive → Sincronizar*. Espera a que diga **«Al día»** y **0 cambios pendientes**. Si hay errores, no sigas hasta resolverlos.
 2. Si anotas en más de un dispositivo, repite el paso 1 en cada uno.
 3. Copia de seguridad extra: *Ajustes → Datos → Exportar copia*. Guarda ese JSON en tu Drive o en el ordenador, **nunca en GitHub** (va sin cifrar).
-4. Apunta el número de movimientos que muestra *Ajustes → Datos* (p. ej. «8.012 movimientos»).
+4. Apunta el número de movimientos que muestra *Ajustes → Datos* (p. ej. «8.013 movimientos»).
 
 **En la app nueva (GitHub):**
 
