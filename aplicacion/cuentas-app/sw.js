@@ -4,7 +4,7 @@
    - Librerías y fuentes de CDN (ECharts, SheetJS, Google Fonts): primero la copia guardada.
    - Google (inicio de sesión y Drive) nunca se guarda en caché.
    Cambia VERSION si alguna vez necesitas forzar que se borre la caché antigua. */
-const VERSION = 'cuentas-v1';
+const VERSION = 'cuentas-v2';
 const APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 const CDN = /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 

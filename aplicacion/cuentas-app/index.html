@@ -398,7 +398,7 @@ function ensureSC(){const c=S.data.config;let ch=false;
     if(!c.imps.some(i=>i.id===iid)){c.imps.push({id:iid,c:cl,n:'Sin_clasificar',act:true,veh:false,col:'#8E8E93',o:999,sc:true});ch=true}
     if(!c.tipos.some(t=>t.id===SC(cl))){c.tipos.push(cl==='G'?{id:SC(cl),c:'G',i:iid,n:'Sin_clasificar',act:true,regla:null,x:false,dom:false}:{id:SC(cl),c:'I',i:iid,n:'Sin_clasificar',act:true,x:false,dom:false,trab:false,rec:false,emp:false,comp:null});ch=true}}
   if(ch){c.cu=now();setTimeout(()=>touch(),0)}}
-function start(){ensureSC();reindex();Lock.hide();armIdle();updateSync();if(!location.hash)location.hash='#anotar';else route();Drive.init()}
+function start(){ensureSC();reindex();Lock.hide();armIdle();updateSync();if(!location.hash)location.hash='#anotar';else route();Drive.init();Drive.wake()}
 /* ============ Google Drive ============ */
 // Opcional: pega aquí tu Client ID (entre las comillas) y ningún dispositivo tendrá que escribirlo.
 // No es un secreto: solo funciona desde las direcciones que autorizaste en Google Cloud.
@@ -411,16 +411,29 @@ const Drive={token:null,exp:0,tc:null,busy:false,fileId:null,status:'',
   ok(){return cidOk(this.cid())},
   async loadGis(){if(window.google?.accounts?.oauth2)return true;
     return new Promise(ok=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>ok(true);s.onerror=()=>ok(false);document.head.append(s)})},
-  async init(){if(!this.ok())return;addEventListener('online',()=>this.sync(true));},
-  async auth(interactive=true){if(this.token&&this.exp>now()+60000)return true;
-    if(!await this.loadGis()){this.set('err','No se puede cargar Google (sin red o bloqueado en esta vista).');return false}
+  async init(){if(!this.ok()||this._inited)return;this._inited=true;
+    addEventListener('online',()=>this.sync(true));
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.key)this.sync(true)});
+    setInterval(()=>{if(!document.hidden&&S.key)this.sync(true)},5*60000);
+    this.loadGis()},
+  // Renueva el permiso de Google aprovechando un toque del usuario (desbloquear, guardar). Con la cuenta recordada, la ventana de Google se abre y se cierra sola.
+  wake(){if(!this.ok()||!S.key||!navigator.onLine||this.busy||this.authing)return;
+    if(this.token&&this.exp>now()+60000)return;
+    if(!S.meta.gEmail){this.set('pend','Toca para sincronizar');return}
+    this.authing=true;this.auth(true,true).then(ok=>{this.authing=false;if(ok)this.sync(true)})},
+  async whoami(){try{const j=await (await this.api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).json();const em=j.user?.emailAddress;
+    if(em&&em!==S.meta.gEmail){S.meta.gEmail=em;if(S.key)await idb.set('meta',S.meta)}}catch(_){}},
+  async auth(interactive=true,quiet=false){if(this.token&&this.exp>now()+60000)return true;
+    if(!await this.loadGis()){this.set(quiet?'pend':'err',quiet?'Toca para sincronizar':'No se puede cargar Google (sin red o bloqueado en esta vista).');return false}
+    const hint=S.meta.gEmail||'';
     return new Promise(ok=>{this.tc=google.accounts.oauth2.initTokenClient({client_id:this.cid(),scope:'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file',
-      callback:r=>{if(r.error){this.set('err','Google no autorizó: '+r.error);ok(false);return}
+      ...(hint?{login_hint:hint}:{}),
+      callback:r=>{if(r.error){this.set(quiet?'pend':'err',quiet?'Toca para sincronizar':'Google no autorizó: '+r.error);ok(false);return}
         if(google.accounts.oauth2.hasGrantedAllScopes&&!google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/drive.appdata')){this.set('err','En la ventana de Google no se marcó el permiso de Drive. Pulsa Sincronizar y marca la casilla de acceso a Drive.');ok(false);return}
         this.fileOk=!google.accounts.oauth2.hasGrantedAllScopes||google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/drive.file');
-        this.token=r.access_token;this.exp=now()+(r.expires_in-30)*1000;ok(true)},
-      error_callback:e=>{this.set('err','Inicio de sesión cancelado.');ok(false)}});
-      this.tc.requestAccessToken({prompt:interactive?'':'none'})})},
+        this.token=r.access_token;this.exp=now()+(r.expires_in-30)*1000;this.whoami().finally(()=>ok(true))},
+      error_callback:e=>{const t=e?.type||'';this.set(quiet||t!=='unknown'?'pend':'err',t==='popup_closed'?'Inicio de sesión cancelado; toca para sincronizar':'Toca para sincronizar');ok(false)}});
+      this.tc.requestAccessToken({prompt:hint?'':'select_account'})})},
   async api(url,opt={}){const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+this.token}});
     if(r.status===401){this.token=null;throw new Error('auth')}
     if(!r.ok){let reason='',msg='';try{const j=await r.json();reason=j.error?.errors?.[0]?.reason||j.error?.status||'';msg=j.error?.message||''}catch(_){}
@@ -440,18 +453,18 @@ const Drive={token:null,exp:0,tc:null,busy:false,fileId:null,status:'',
     for(const r of remote.movs){const l=map.get(r.id);if(!l||(r.u||0)>(l.u||0)){map.set(r.id,r);n++}}
     S.data.movs=[...map.values()].sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0);
     if((remote.config.cu||0)>(S.data.config.cu||0))S.data.config=remote.config;return n},
-  async sync(silent){if(!this.ok()||this.busy||!S.key)return;if(!navigator.onLine){this.set('pend');return}
-    if(!this.token||this.exp<now()){if(silent){this.set('pend','Toca para sincronizar');return}if(!await this.auth(true))return}
+  async sync(silent){if(this.busy){this.again=true;return}if(!this.ok()||!S.key)return;if(!navigator.onLine){this.set('pend');return}
+    if(!this.token||this.exp<now()){if(silent){this.set('pend','Toca para sincronizar');return}this.busy=true;const a=await this.auth(true);this.busy=false;if(!a)return}
     this.busy=true;this.set('busy','Sincronizando…');
     try{const f=await this.find();let pulled=0;
       if(f){const box=await this.download(f.id);let remote;
         try{remote=await open_(box.data,S.key)}catch(e){S.meta.driveConflict=true;this.busy=false;this.set('err','La copia de Drive se creó en otro dispositivo con otro PIN. Pulsa «Unir con la copia de Drive».');return}
         pulled=this.merge(remote);if(pulled){reindex()}}
-      const body={v:1,vault:S.vault,data:await seal(S.data,S.key),dev:S.meta.dev,t:now()};
-      await this.upload(body,f?.id);S.meta.lastSync=now();S.meta.driveConflict=false;await idb.set('data',body.data);await idb.set('meta',S.meta);
+      const t0=now();const body={v:1,vault:S.vault,data:await seal(S.data,S.key),dev:S.meta.dev,t:t0};
+      await this.upload(body,f?.id);S.meta.lastSync=t0;S.meta.driveConflict=false;await idb.set('meta',S.meta);if(!pending())await idb.set('data',body.data);
       this.set('ok','Sincronizado '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));if(pulled)route();setTimeout(()=>Backup.maybe(),500)}
     catch(e){const off=e instanceof TypeError;this.set(e.message==='auth'?'pend':off?'pend':'err',e.message==='auth'?'Sesión de Google caducada; toca para reconectar':off?'Sin conexión con Google; se reintentará':e.message)}
-    this.busy=false},
+    this.busy=false;if(this.again){this.again=false;if(this.token&&this.exp>now()&&S.key&&S.meta.syncState==='ok')setTimeout(()=>this.sync(true),800)}},
   async overwrite(){if(!await this.auth(true))return;const f=await this.find();const body={v:1,vault:S.vault,data:await seal(S.data,S.key),dev:S.meta.dev,t:now()};
     await this.upload(body,f?.id);S.meta.lastSync=now();S.meta.driveConflict=false;await idb.set('meta',S.meta);this.set('ok','Drive sustituido por los datos de este móvil')},
   async join(){if(!await this.auth(true))return;this.busy=true;
@@ -479,7 +492,8 @@ const Drive={token:null,exp:0,tc:null,busy:false,fileId:null,status:'',
 /* ============ copia diaria en Excel, visible en Drive ============ */
 const XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 const XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const BK_FOLDER='Cuentas – copias de seguridad';
+const BK_FOLDER='DATOS de las APPs', BK_OLD='Cuentas – copias de seguridad', BK_NAME='gastos e ingresos';
+const BK_RE=/^(?:Cuentas_|gastos e ingresos )(\d{4}-\d{2}-\d{2})\.xlsx$/;
 function loadXLSX(){if(window.XLSX)return Promise.resolve(true);return new Promise(ok=>{const s=document.createElement('script');s.src=XLSX_URL;s.onload=()=>ok(!!window.XLSX);s.onerror=()=>ok(false);document.head.append(s)})}
 function buildWorkbook(){const X=XLSX,wb=X.utils.book_new(),names=[];
   const add=(name,aoa,o={})=>{const ws=X.utils.aoa_to_sheet(aoa,{cellDates:true});const r0=o.hdr??0;
@@ -521,9 +535,11 @@ const Backup={busy:false,
   async maybe(){if(!this.on()||this.busy||!Drive.token||Drive.exp<now()||!navigator.onLine)return;if(S.meta.lastBackupDay===todayISO()&&!this.dirty())return;await this.run(true)},
   q:s=>encodeURIComponent(s),
   async folder(){const fid=S.meta.backupFolder;
-    if(fid){try{const r=await Drive.api(`https://www.googleapis.com/drive/v3/files/${fid}?fields=id,trashed`);const j=await r.json();if(!j.trashed)return fid}catch(e){if(e.message==='auth')throw e}}
-    const r=await Drive.api(`https://www.googleapis.com/drive/v3/files?q=${this.q(`name='${BK_FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false`)}&fields=files(id)`);
-    const f=(await r.json()).files?.[0];if(f)return f.id;
+    const rename=id=>Drive.api(`https://www.googleapis.com/drive/v3/files/${id}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:BK_FOLDER})});
+    if(fid){try{const r=await Drive.api(`https://www.googleapis.com/drive/v3/files/${fid}?fields=id,name,trashed`);const j=await r.json();if(!j.trashed){if(j.name!==BK_FOLDER)await rename(fid);return fid}}catch(e){if(e.message==='auth')throw e}}
+    const look=async n=>(await (await Drive.api(`https://www.googleapis.com/drive/v3/files?q=${this.q(`name='${n}' and mimeType='application/vnd.google-apps.folder' and trashed=false`)}&fields=files(id)`)).json()).files?.[0]?.id;
+    let f=await look(BK_FOLDER);if(f)return f;
+    f=await look(BK_OLD);if(f){await rename(f);return f}  // la carpeta antigua de la app pasa a llamarse «DATOS de las APPs», con sus copias dentro
     const c=await Drive.api('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:BK_FOLDER,mimeType:'application/vnd.google-apps.folder'})});
     return (await c.json()).id},
   async run(silent){if(this.busy)return;this.busy=true;const done=msg=>{this.busy=false;if(!silent&&msg)toast(msg)};
@@ -531,16 +547,21 @@ const Backup={busy:false,
       if(!Drive.token||Drive.exp<now()){if(silent)return done();if(!await Drive.auth(true))return done(Drive.status)}
       if(Drive.fileOk===false)throw new Error('Google no dio permiso para crear archivos. Pulsa «Hacer copia ahora» y marca la casilla de archivos en la ventana de Google.');
       if(!await loadXLSX())throw new Error('No se pudo cargar el generador de Excel (¿sin conexión?)');
-      const folder=await this.folder(),name=`Cuentas_${todayISO()}.xlsx`,blob=buildWorkbook(),stamp=now();
+      const folder=await this.folder(),name=`${BK_NAME} ${todayISO()}.xlsx`,blob=buildWorkbook(),stamp=now();
       const r=await Drive.api(`https://www.googleapis.com/drive/v3/files?q=${this.q(`name='${name}' and '${folder}' in parents and trashed=false`)}&fields=files(id)`);
       let id=(await r.json()).files?.[0]?.id;
-      if(!id){const c=await Drive.api('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,parents:[folder],mimeType:XMIME})});id=(await c.json()).id}
-      await Drive.api(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':XMIME},body:blob});
+      // Se crea con el contenido en una sola petición: nunca queda un archivo vacío en Drive si la subida falla
+      if(!id){const bd='b'+uid();const body=new Blob([`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name,parents:[folder],mimeType:XMIME})}\r\n--${bd}\r\nContent-Type: ${XMIME}\r\n\r\n`,blob,`\r\n--${bd}--`]);
+        await Drive.api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body})}
+      else await Drive.api(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':XMIME},body:blob});
       Object.assign(S.meta,{lastBackupAt:stamp,lastBackupDay:todayISO(),backupFolder:folder,backupErr:null,backupSize:blob.size});await idb.set('meta',S.meta);
       await this.prune(folder).catch(()=>{});done('Copia guardada en tu Drive');if(location.hash==='#ajustes')viewAjustes()}
     catch(e){S.meta.backupErr=e.message==='auth'?'Sesión de Google caducada':e.message;idb.set('meta',S.meta);done('Copia no hecha: '+S.meta.backupErr);if(location.hash==='#ajustes')viewAjustes()}},
-  async prune(folder){const r=await Drive.api(`https://www.googleapis.com/drive/v3/files?q=${this.q(`'${folder}' in parents and trashed=false`)}&fields=files(id,name)&pageSize=1000`);
-    const fs=((await r.json()).files||[]).map(f=>({...f,d:(f.name.match(/^Cuentas_(\d{4}-\d{2}-\d{2})\.xlsx$/)||[])[1]})).filter(f=>f.d).sort((a,b)=>a.d<b.d?1:-1);
+  async prune(folder){const r=await Drive.api(`https://www.googleapis.com/drive/v3/files?q=${this.q(`'${folder}' in parents and trashed=false`)}&fields=files(id,name,size)&pageSize=1000`);
+    const trash=id=>Drive.api(`https://www.googleapis.com/drive/v3/files/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})});
+    let fs=((await r.json()).files||[]).map(f=>({...f,d:(f.name.match(BK_RE)||[])[1]})).filter(f=>f.d);
+    for(const f of fs.filter(f=>f.size==='0'))await trash(f.id);  // copias vacías de subidas fallidas
+    fs=fs.filter(f=>f.size!=='0').sort((a,b)=>a.d<b.d?1:-1);
     const keep=new Set(fs.slice(0,30).map(f=>f.id));const firstOfMonth={};for(const f of fs)firstOfMonth[f.d.slice(0,7)]=f.id;Object.values(firstOfMonth).forEach(id=>keep.add(id));
     for(const f of fs)if(!keep.has(f.id))await Drive.api(`https://www.googleapis.com/drive/v3/files/${f.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})})}};
 
@@ -644,7 +665,7 @@ function renderForm(root,F,{onSave,edit}){
     const di=$('#fdesc',root);di.oninput=()=>{F.d=di.value;drawSugg()};di.onfocus=drawSugg;di.onblur=()=>setTimeout(()=>{const el=$('#sugg',root);if(el)el.innerHTML=''},150);
     $('#fct',root)?.addEventListener('input',e=>F.ct=e.target.value);$('#fdt',root)?.addEventListener('input',e=>F.dt=e.target.value);
     bindFuel(root,F,draw);
-    $('#save',root).onclick=()=>{if(!F.t){toast('Elige la imputación y el tipo');return}onSave(buildMov(F))};
+    $('#save',root).onclick=()=>{if(!F.t){toast('Elige la imputación y el tipo');return}Drive.wake();onSave(buildMov(F))};
     showHint()};
   draw();return{redraw:draw}}
 
@@ -1245,6 +1266,8 @@ function viewAjustes(){const V=$('#view');const c=S.data.config;const years=[...
     ${CLIENT_ID_FIJO?`<div class="setrow"><div>Client ID<div class="d">Fijado en la app · …${esc(CLIENT_ID_FIJO.slice(-30))}</div></div></div>`:
      `<div class="setrow" style="display:block"><label class="lbl" for="cid">Client ID de Google</label><input class="t" id="cid" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(S.meta.clientId||'')}" placeholder="123456789-abc….apps.googleusercontent.com">
      <div class="d" id="cidmsg" style="margin-top:6px">${S.meta.clientId?(cidOk(cleanCid(S.meta.clientId))?'Formato correcto. Termina en …'+esc(cleanCid(S.meta.clientId).split('.')[0].slice(-8)):'<span class="g">'+esc(CID_MAL)+'</span>'):''}</div></div>`}
+    <div class="setrow"><div>Cuenta de Google<div class="d">${S.meta.gEmail?`${esc(S.meta.gEmail)} · se usa siempre esta cuenta`:'Se recordará la cuenta que elijas al sincronizar por primera vez'}</div></div>${S.meta.gEmail?'<button class="btn ghost sm" id="gswitch">Cambiar</button>':''}</div>
+    <div class="setrow"><div>Sincronización automática<div class="d">Al abrir la app, al guardar un movimiento, al volver a la app y cada 5 minutos mientras está abierta. Google pide renovar el permiso cada hora: se hace solo al desbloquear o al guardar.</div></div></div>
     <div class="setrow"><div>Estado<div class="d ${S.meta.syncState==='err'?'g':''}" id="dstat">${esc(Drive.status||S.meta.syncMsg||(S.meta.lastSync?'Última sincronización '+new Date(S.meta.lastSync).toLocaleString('es-ES'):'Sin sincronizar'))} · ${pending()} ${pending()===1?'cambio pendiente':'cambios pendientes'}</div></div><button class="btn sm" id="dsync">Sincronizar</button></div>
     <div class="setrow" style="display:block"><div class="row" style="justify-content:space-between"><div style="flex:1">Copia diaria en Excel<div class="d">${S.meta.lastBackupAt?`Última: ${new Date(S.meta.lastBackupAt).toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'short'})}${S.meta.backupSize?` · ${Math.round(S.meta.backupSize/1024)} KB`:''}`:'Aún no se ha hecho ninguna'}${S.meta.backupErr?`<br><span class="g">${esc(S.meta.backupErr)}</span>`:''}</div></div>
       <button class="chip sm" id="bkon" aria-pressed="${Backup.on()}" style="flex:none">${Backup.on()?'Activada':'Desactivada'}</button></div>
@@ -1283,6 +1306,7 @@ function viewAjustes(){const V=$('#view');const c=S.data.config;const years=[...
     S.meta.clientId=v;Drive.token=null;idb.set('meta',S.meta);Drive.init();updateSync();viewAjustes();if(v)toast('Client ID guardado')});
   $('#dsync').onclick=async()=>{if(!Drive.ok())return toast(Drive.cid()?'Revisa el Client ID: el formato no es válido':'Pega primero el Client ID');await Drive.sync(false);viewAjustes()};
   $('#djoin')?.addEventListener('click',()=>Drive.join());
+  $('#gswitch')?.addEventListener('click',async()=>{S.meta.gEmail=null;Drive.token=null;await idb.set('meta',S.meta);await Drive.sync(false);viewAjustes()});
   $('#dover')?.addEventListener('click',async()=>{if(confirm('Se sobrescribirá la copia de Drive con los datos y el PIN de este móvil. ¿Seguir?')){await Drive.overwrite();viewAjustes()}});
   $$('[data-sy]').forEach(inp=>inp.onchange=()=>{const y=inp.dataset.sy;c.saldos=c.saldos||{};if(!inp.value.trim())delete c.saldos[y];else c.saldos[y]={ini:centsOf(inp.value.replace(/\./g,'')),fuente:'usuario'};cfgTouch();toast('Guardado')});
   $$('[data-tr]').forEach(s=>s.onchange=()=>{TIPO(s.dataset.tr).regla=s.value||null;cfgTouch()});
@@ -1298,7 +1322,7 @@ function viewAjustes(){const V=$('#view');const c=S.data.config;const years=[...
   $('#addveh').onclick=()=>{const n=$('#nveh').value.trim();if(!n)return;const odo=parseInt(prompt('Cuentakilómetros actual (opcional):')||'')||null;c.vehs.push({id:uid(),n,i:$('#nvehi').value,desde:todayISO(),hasta:null,act:true,odo});cfgTouch();viewAjustes()};
   $('#bkon').onclick=()=>{S.meta.backup=Backup.on()?'off':'on';idb.set('meta',S.meta);viewAjustes()};
   $('#bknow').onclick=()=>{if(!Drive.ok())return toast('Pega primero el Client ID de Google');toast('Preparando la copia…');Backup.run(false)};
-  $('#xlsdl').onclick=async()=>{if(!await loadXLSX())return toast('Necesitas conexión la primera vez');download(`Cuentas_${todayISO()}.xlsx`,buildWorkbook(),XMIME)};
+  $('#xlsdl').onclick=async()=>{if(!await loadXLSX())return toast('Necesitas conexión la primera vez');download(`${BK_NAME} ${todayISO()}.xlsx`,buildWorkbook(),XMIME)};
   $('#imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f,viewAjustes)};
   $('#addreal2').onclick=()=>realModal(viewAjustes);
   $$('[data-rdel]').forEach(b=>b.onclick=()=>{if(!confirm('¿Quitar este dato de dinero real?'))return;c.reales=c.reales.filter(r=>r.id!==b.dataset.rdel);cfgTouch();viewAjustes()});
