@@ -1,6 +1,6 @@
 {
-  "name": "Cuentas",
-  "short_name": "Cuentas",
+  "name": "Gastos e Ingresos",
+  "short_name": "Gastos Ingresos",
   "description": "Gastos e ingresos personales, cifrados en tu móvil y sincronizados con tu Google Drive.",
   "lang": "es",
   "start_url": "./#anotar",

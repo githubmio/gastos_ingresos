@@ -1,6 +1,6 @@
-# Instalar Cuentas en GitHub Pages
+# Instalar Gastos e Ingresos en GitHub Pages
 
-Cuentas es una página estática: no se compila y no tiene servidor. GitHub solo sirve los archivos; tus movimientos se guardan cifrados en el móvil y, si quieres, en tu Google Drive.
+Gastos e Ingresos es una página estática: no se compila y no tiene servidor. GitHub solo sirve los archivos; tus movimientos se guardan cifrados en el móvil y, si quieres, en tu Google Drive.
 
 > **Importante:** en una cuenta gratuita, la web de GitHub Pages es **pública** aunque el repositorio sea privado. Nunca subas `historico.json`, copias `.json`, Excel ni CSV con tus datos. El archivo `.gitignore` ya los bloquea, pero revisa antes de cada subida qué archivos van.
 
@@ -8,7 +8,7 @@ Cuentas es una página estática: no se compila y no tiene servidor. GitHub solo
 
 1. Entra en https://github.com/githubmio y crea un repositorio nuevo, por ejemplo `gastos_ingresos`.
 2. Sube **solo** estos archivos (desde la web: *Add file → Upload files*):
-   `index.html`, `sw.js`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `.nojekyll`, `.gitignore`, `INSTALAR.md`, `README.md`.
+   `index.html`, `sw.js`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `.nojekyll`, `.gitignore`, `INSTALAR.md`, `README.md` y la carpeta **`lib/`** (con `echarts.min.js` y `xlsx.full.min.js`: las librerías de gráficos y Excel van dentro de la app, ya no se descargan de internet).
 3. En el repositorio: *Settings → Pages → Build and deployment → Source: Deploy from a branch*, rama `main`, carpeta `/ (root)` → *Save*.
 4. A los pocos minutos la app estará en `https://githubmio.github.io/gastos_ingresos/`.
 
@@ -62,16 +62,18 @@ Los datos del móvil están ligados a la dirección web: la app de GitHub empiez
 - **Sincroniza sola**: al abrir la app, al guardar, al volver a ella y cada 5 minutos mientras está abierta.
 - **Cuenta de Google recordada**: la primera vez eliges tu Gmail; después no vuelve a preguntar (se cambia en *Ajustes → Cuenta de Google*).
 - Google exige renovar el permiso **cada hora**. La app lo renueva al desbloquear o al guardar: verás una ventanita de Google que se abre y se cierra sola. Si el móvil la bloquea, la píldora dirá «Toca para sincronizar»; tus cambios siguen guardados en el móvil y suben en la siguiente sincronización.
-- **Copia diaria en Excel** en la carpeta **«DATOS de las APPs»** de tu Drive, con el nombre `gastos e ingresos AAAA-MM-DD.xlsx`. Si ya existía la carpeta antigua «Cuentas – copias de seguridad», se renombra y conserva sus copias.
+- **Copia diaria en Excel (opcional)**: se activa en *Ajustes → Google Drive*. En instalaciones nuevas viene desactivada; si ya la usabas, sigue activada. El Excel **no va cifrado**. Se guarda en la carpeta **«Datos app Gastos Ingresos»** de tu Drive, con el nombre `gastos e ingresos AAAA-MM-DD.xlsx`. Si ya existía una carpeta antigua («DATOS de las APPs» o «Cuentas – copias de seguridad»), se renombra y conserva sus copias.
 
 ## Actualizar la app más adelante
 
-Sustituye `index.html` en el repositorio. El móvil recibe la versión nueva la próxima vez que abra la app con conexión. Tus datos no se tocan.
+Sustituye los archivos cambiados en el repositorio. El móvil recibe la versión nueva la próxima vez que abra la app con conexión. Tus datos no se tocan.
+
+Cada vez que publiques cambios, sube el número de versión en `index.html` (`APP_VERSION` y `APP_DATE`) y en `sw.js` (`VERSION`). Así verás en *Ajustes → Acerca de* qué versión tiene el móvil, y se renuevan las librerías guardadas.
 
 ## Probar en el ordenador
 
 ```bash
-cd cuentas
+cd gastos_ingresos
 python3 -m http.server 8080
 # abrir http://localhost:8080 (para usar Drive, autoriza también http://localhost:8080 en el paso 3)
 ```

@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F3F5F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121A22" media="(prefers-color-scheme: dark)">
-<title>Cuentas</title>
+<title>Gastos e Ingresos</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Cuentas">
+<meta name="apple-mobile-web-app-title" content="Gastos Ingresos">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💶</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<script src="lib/echarts.min.js" integrity="sha384-o5uz97et3bErHvpKfD4Jz4n0JfhJDWABFuF4NP+iEEDxE1VwMWJ19QGR0lqFZnr6"></script>
 <style>
 :root{
   --bg:#F3F5F2; --surface:#FFFFFF; --surface-2:#E8ECE7; --ink:#14202B; --ink-2:#56636F; --line:#D3DAD3;
@@ -232,6 +232,7 @@ td[data-dr],td[data-di],.tot [data-dr],b[data-dr]{cursor:pointer;text-decoration
 <script id="seed" type="application/json"></script>
 <script>
 "use strict";
+const APP_VERSION='2.1', APP_DATE='9 dic 2026';  // súbelo (y VERSION en sw.js) cada vez que publiques cambios
 /* ============ utilidades ============ */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -301,7 +302,7 @@ const Bio={
     return a.getClientExtensionResults()?.prf?.results?.first||null},
   async keyFrom(prf){return crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',prf),'AES-GCM',false,['encrypt','decrypt'])},
   async enroll(){const salt=rnd(32);
-    const cred=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'Cuentas'},user:{id:rnd(16),name:'cuentas',displayName:'Cuentas'},
+    const cred=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'Gastos e Ingresos'},user:{id:rnd(16),name:'cuentas',displayName:'Gastos e Ingresos'},
       pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],timeout:60000,
       authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},extensions:{prf:{eval:{first:salt}}}}});
     const bio={id:b64(cred.rawId),salt:b64(salt)};const ext=cred.getClientExtensionResults()?.prf;let prf=ext?.results?.first||null;
@@ -324,7 +325,7 @@ const Lock={buf:'',mode:'unlock',first:null,
   async boot(){await idb.open();S.vault=await idb.get('vault');S.meta=(await idb.get('meta'))||{dev:uid(),lockMin:5,fails:0};
     this.mode=S.vault?'unlock':'create';this.render()},
   render(msg){const L=$('#lock');L.classList.remove('hidden');$('#app').classList.add('hidden');const len=this.mode==='unlock'?S.vault.len:6;
-    const titles={unlock:['Cuentas','Introduce tu PIN'],create:['Crea tu PIN','6 dígitos. Cifra tus datos en este móvil y en Drive; no se puede recuperar si lo olvidas.'],confirm:['Repite el PIN','Para comprobar que es correcto.'],
+    const titles={unlock:['Gastos e Ingresos','Introduce tu PIN'],create:['Crea tu PIN','6 dígitos. Cifra tus datos en este móvil y en Drive; no se puede recuperar si lo olvidas.'],confirm:['Repite el PIN','Para comprobar que es correcto.'],
       cur:['PIN actual','Para cambiarlo, confirma el actual.'],new1:['Nuevo PIN','Entre 4 y 8 dígitos; pulsa ✓ al terminar.'],new2:['Repite el nuevo PIN','']};
     const [h,p]=titles[this.mode];const wait=Math.max(0,(S.meta.lockUntil||0)-now());
     L.innerHTML=`<h1>${h}</h1><p>${esc(msg||p)}</p><div class="dots" id="dots">${Array.from({length:Math.max(len,this.buf.length)},(_,i)=>`<i class="${i<this.buf.length?'on':''}"></i>`).join('')}</div>
@@ -490,11 +491,11 @@ const Drive={token:null,exp:0,tc:null,busy:false,fileId:null,status:'',
       if(byCode){Lock.mode='new1';Lock.buf='';return Lock.render('Datos restaurados. Crea un PIN nuevo (pulsa ✓ al terminar).')}start();toast('Datos restaurados desde Drive')}
     catch(e){$('#lmsg').textContent='PIN incorrecto para la copia de Drive.'}}};
 /* ============ copia diaria en Excel, visible en Drive ============ */
-const XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+const XLSX_URL='lib/xlsx.full.min.js', XLSX_SRI='sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw';
 const XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const BK_FOLDER='DATOS de las APPs', BK_OLD='Cuentas – copias de seguridad', BK_NAME='gastos e ingresos';
+const BK_FOLDER='Datos app Gastos Ingresos', BK_OLD=['DATOS de las APPs','Cuentas – copias de seguridad'], BK_NAME='gastos e ingresos';
 const BK_RE=/^(?:Cuentas_|gastos e ingresos )(\d{4}-\d{2}-\d{2})\.xlsx$/;
-function loadXLSX(){if(window.XLSX)return Promise.resolve(true);return new Promise(ok=>{const s=document.createElement('script');s.src=XLSX_URL;s.onload=()=>ok(!!window.XLSX);s.onerror=()=>ok(false);document.head.append(s)})}
+function loadXLSX(){if(window.XLSX)return Promise.resolve(true);return new Promise(ok=>{const s=document.createElement('script');s.src=XLSX_URL;s.integrity=XLSX_SRI;s.onload=()=>ok(!!window.XLSX);s.onerror=()=>ok(false);document.head.append(s)})}
 function buildWorkbook(){const X=XLSX,wb=X.utils.book_new(),names=[];
   const add=(name,aoa,o={})=>{const ws=X.utils.aoa_to_sheet(aoa,{cellDates:true});const r0=o.hdr??0;
     if(o.money)for(let r=r0+1;r<aoa.length;r++)for(const c of o.money){const a=X.utils.encode_cell({r,c});if(ws[a]&&typeof ws[a].v==='number')ws[a].z='#,##0.00 €'}
@@ -508,7 +509,7 @@ function buildWorkbook(){const X=XLSX,wb=X.utils.book_new(),names=[];
       m.v?(S.cache.vehs[m.v]?.n||''):'',m.l||'',m.k||'',m.k?Math.round(m.a/m.k*100)/100:'',m.k&&m.l?Math.round(m.l/m.k*10000)/100:'']};
   const ms=live().sort(byRecent),years=[...new Set(ms.map(yearOf))].sort((a,b)=>b-a),gen=new Date();
   // Resumen
-  const R=[['Copia automática de Cuentas',`Generada el ${gen.toLocaleString('es-ES')}`],['Para restaurar: en la app, Ajustes → Datos → Importar archivo, y elige este Excel.'],[],
+  const R=[['Copia automática de Gastos e Ingresos',`Generada el ${gen.toLocaleString('es-ES')}`],['Para restaurar: en la app, Ajustes → Datos → Importar archivo, y elige este Excel.'],[],
     ['Año','Dinero al empezar','Ingresos','Ingresos habituales','Ingresos extra','Gastos','Gastos habituales','Gastos extra','Ahorro','Dinero al terminar (calculado)','Dinero al empezar el año siguiente','Desviación']];
   for(const y of years){const st=yearStats(y),sd=saldo(y),nx=S.data.config.saldos?.[String(y+1)]?.ini;const fin=sd.ini!=null?sd.ini+st.I-st.G:null;
     R.push([y,sd.ini!=null?sd.ini/100:'',st.I/100,st.Ih/100,st.Ix/100,st.G/100,st.Gh/100,st.Gx/100,(st.I-st.G)/100,fin!=null?fin/100:'',nx!=null?nx/100:'',fin!=null&&nx!=null?(nx-fin)/100:''])}
@@ -526,11 +527,11 @@ function buildWorkbook(){const X=XLSX,wb=X.utils.book_new(),names=[];
   wb.Workbook={Sheets:names.map(n=>({Hidden:n==='_restaurar'?1:0}))};
   return new Blob([X.write(wb,{type:'array',bookType:'xlsx',compression:true,bookSST:true})],{type:XMIME})}
 async function readBackupFile(file){if(/\.xlsx$/i.test(file.name)){if(!await loadXLSX())throw new Error('Sin conexión para leer Excel');
-    const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const ws=wb.Sheets['_restaurar'];if(!ws)throw new Error('Este Excel no es una copia de Cuentas');
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const ws=wb.Sheets['_restaurar'];if(!ws)throw new Error('Este Excel no es una copia de Gastos e Ingresos');
     return JSON.parse(XLSX.utils.sheet_to_json(ws,{header:1,raw:true}).slice(1).map(r=>r[0]||'').join(''))}
   return JSON.parse(await file.text())}
 const Backup={busy:false,
-  on(){return S.meta.backup!=='off'},
+  on(){return S.meta.backup==='on'||(S.meta.backup==null&&!!S.meta.lastBackupAt)},  // en instalaciones nuevas empieza desactivada; quien ya la usaba la conserva
   dirty(){const t=S.meta.lastBackupAt||0;return (S.data.config.cu||0)>t||S.data.movs.some(m=>(m.u||0)>t)},
   async maybe(){if(!this.on()||this.busy||!Drive.token||Drive.exp<now()||!navigator.onLine)return;if(S.meta.lastBackupDay===todayISO()&&!this.dirty())return;await this.run(true)},
   q:s=>encodeURIComponent(s),
@@ -539,7 +540,7 @@ const Backup={busy:false,
     if(fid){try{const r=await Drive.api(`https://www.googleapis.com/drive/v3/files/${fid}?fields=id,name,trashed`);const j=await r.json();if(!j.trashed){if(j.name!==BK_FOLDER)await rename(fid);return fid}}catch(e){if(e.message==='auth')throw e}}
     const look=async n=>(await (await Drive.api(`https://www.googleapis.com/drive/v3/files?q=${this.q(`name='${n}' and mimeType='application/vnd.google-apps.folder' and trashed=false`)}&fields=files(id)`)).json()).files?.[0]?.id;
     let f=await look(BK_FOLDER);if(f)return f;
-    f=await look(BK_OLD);if(f){await rename(f);return f}  // la carpeta antigua de la app pasa a llamarse «DATOS de las APPs», con sus copias dentro
+    for(const n of BK_OLD){f=await look(n);if(f){await rename(f);return f}}  // las carpetas antiguas de la app pasan a llamarse «Datos app Gastos Ingresos», con sus copias dentro
     const c=await Drive.api('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:BK_FOLDER,mimeType:'application/vnd.google-apps.folder'})});
     return (await c.json()).id},
   async run(silent){if(this.busy)return;this.busy=true;const done=msg=>{this.busy=false;if(!silent&&msg)toast(msg)};
@@ -1065,7 +1066,7 @@ function parseTable(aoa,name){const rows=aoa.map(r=>(r||[]).map(v=>typeof v==='s
     out.movs.push(m)}
   return out}
 async function readImport(file){const nm=file.name;
-  if(/\.json$/i.test(nm)){const h=JSON.parse(await file.text());if(h.formato!=='finanzas-v1')throw new Error('Ese JSON no es de Cuentas');return h}
+  if(/\.json$/i.test(nm)){const h=JSON.parse(await file.text());if(h.formato!=='finanzas-v1')throw new Error('Ese JSON no es de Gastos e Ingresos');return h}
   if(/\.(csv|tsv|txt)$/i.test(nm))return parseTable(parseCSV(await file.text()),nm);
   if(/\.(xlsx|xlsm|xls|ods)$/i.test(nm)){if(!await loadXLSX())throw new Error('Necesitas conexión para leer Excel');const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     if(wb.Sheets['_restaurar'])return JSON.parse(XLSX.utils.sheet_to_json(wb.Sheets['_restaurar'],{header:1,raw:true}).slice(1).map(r=>r[0]||'').join(''));
@@ -1271,7 +1272,7 @@ function viewAjustes(){const V=$('#view');const c=S.data.config;const years=[...
     <div class="setrow"><div>Estado<div class="d ${S.meta.syncState==='err'?'g':''}" id="dstat">${esc(Drive.status||S.meta.syncMsg||(S.meta.lastSync?'Última sincronización '+new Date(S.meta.lastSync).toLocaleString('es-ES'):'Sin sincronizar'))} · ${pending()} ${pending()===1?'cambio pendiente':'cambios pendientes'}</div></div><button class="btn sm" id="dsync">Sincronizar</button></div>
     <div class="setrow" style="display:block"><div class="row" style="justify-content:space-between"><div style="flex:1">Copia diaria en Excel<div class="d">${S.meta.lastBackupAt?`Última: ${new Date(S.meta.lastBackupAt).toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'short'})}${S.meta.backupSize?` · ${Math.round(S.meta.backupSize/1024)} KB`:''}`:'Aún no se ha hecho ninguna'}${S.meta.backupErr?`<br><span class="g">${esc(S.meta.backupErr)}</span>`:''}</div></div>
       <button class="chip sm" id="bkon" aria-pressed="${Backup.on()}" style="flex:none">${Backup.on()?'Activada':'Desactivada'}</button></div>
-      <div class="d" style="margin-top:6px">Se guarda en tu Drive, en la carpeta «${BK_FOLDER}»: un Excel por día (se actualiza si cambias algo ese día). Se conservan los 30 últimos y el primero de cada mes.</div>
+      <div class="d" style="margin-top:6px">Se guarda en tu Drive, en la carpeta «${BK_FOLDER}»: un Excel por día (se actualiza si cambias algo ese día). Se conservan los 30 últimos y el primero de cada mes.<br><b>Ojo:</b> el Excel no va cifrado; cualquiera con acceso a tu Drive puede leerlo. Es opcional: la copia cifrada de Drive ya basta para recuperar tus datos.</div>
       <div class="row" style="margin-top:10px"><button class="btn sm" id="bknow">Hacer copia ahora</button>${S.meta.backupFolder?`<a class="btn ghost sm" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/${esc(S.meta.backupFolder)}">Abrir la carpeta</a>`:''}</div></div>
     ${S.meta.driveConflict?`<div class="setrow" style="display:block"><div class="d" style="margin-bottom:8px">La copia de Drive se creó en otro dispositivo con otro PIN. Al unirla se juntan los movimientos de ambos sin perder ninguno, y este móvil pasa a usar el PIN del otro dispositivo.</div>
       <button class="btn" id="djoin">Unir con la copia de Drive</button><button class="btn danger sm" id="dover" style="margin-top:10px;width:100%">Sustituir Drive por este móvil (se pierde lo del otro dispositivo)</button></div>`:''}</div>
@@ -1294,6 +1295,7 @@ function viewAjustes(){const V=$('#view');const c=S.data.config;const years=[...
     <div class="setrow"><div>Descargar Excel<div class="d">El mismo Excel de la copia diaria, en este dispositivo.</div></div><button class="btn ghost sm" id="xlsdl">Descargar</button></div>
     <div class="setrow"><div>Exportar copia<div class="d">JSON sin cifrar: guárdalo en un lugar seguro.</div></div><button class="btn ghost sm" id="exp">Exportar</button></div>
     <div class="setrow"><div>Borrar todo en este móvil<div class="d">No afecta a la copia de Drive.</div></div><button class="btn danger sm" id="wipe">Borrar</button></div></div>
+  <h2>Acerca de</h2><div class="card"><div class="setrow"><div>Gastos e Ingresos<div class="d">Versión ${APP_VERSION} · ${APP_DATE}</div></div></div></div>
   <div style="height:20px"></div>`;
   updateSync();const cfgTouch=()=>{c.cu=now();reindex();touch()};
   $('#chpin').onclick=()=>Lock.changePin();
@@ -1320,7 +1322,7 @@ function viewAjustes(){const V=$('#view');const c=S.data.config;const years=[...
     c.imps.push({id,c:cl,n,act:true,veh:false,col:'#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'8'),o:50});cfgTouch();viewAjustes()};
   $$('[data-va]').forEach(b=>b.onclick=()=>{const v=S.cache.vehs[b.dataset.va];v.act=!v.act;b.setAttribute('aria-pressed',v.act);cfgTouch()});
   $('#addveh').onclick=()=>{const n=$('#nveh').value.trim();if(!n)return;const odo=parseInt(prompt('Cuentakilómetros actual (opcional):')||'')||null;c.vehs.push({id:uid(),n,i:$('#nvehi').value,desde:todayISO(),hasta:null,act:true,odo});cfgTouch();viewAjustes()};
-  $('#bkon').onclick=()=>{S.meta.backup=Backup.on()?'off':'on';idb.set('meta',S.meta);viewAjustes()};
+  $('#bkon').onclick=()=>{if(!Backup.on()&&!confirm('El Excel se guarda en tu Drive sin cifrar. ¿Activar la copia diaria?'))return;S.meta.backup=Backup.on()?'off':'on';idb.set('meta',S.meta);toast(Backup.on()?'Copia diaria en Excel activada':'Copia diaria en Excel desactivada');viewAjustes()};
   $('#bknow').onclick=()=>{if(!Drive.ok())return toast('Pega primero el Client ID de Google');toast('Preparando la copia…');Backup.run(false)};
   $('#xlsdl').onclick=async()=>{if(!await loadXLSX())return toast('Necesitas conexión la primera vez');download(`${BK_NAME} ${todayISO()}.xlsx`,buildWorkbook(),XMIME)};
   $('#imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f,viewAjustes)};
@@ -1332,11 +1334,11 @@ function viewAjustes(){const V=$('#view');const c=S.data.config;const years=[...
   $('#rec').onclick=async()=>{if(S.vault?.rec&&!confirm('El código anterior dejará de servir. ¿Crear uno nuevo?'))return;const code=await makeRecovery();touch();
     const L=openLayer(`<div class="topbar"><h1>Código de recuperación</h1></div><p>Guárdalo fuera del móvil. Con él puedes entrar si olvidas el PIN, aquí o en otro dispositivo (restaurando desde Drive).</p>
       <div class="card" style="text-align:center;font:800 24px/1.4 var(--f-num);letter-spacing:.04em;user-select:all;word-break:break-all">${code}</div>
-      <div style="display:grid;gap:10px;margin-top:16px"><a class="btn" style="text-align:center;text-decoration:none" href="mailto:?subject=${encodeURIComponent('Código de recuperación de Cuentas')}&body=${encodeURIComponent('Código de recuperación de la app Cuentas:\n\n'+code+'\n\nNo lo compartas con nadie.')}">Enviármelo por correo</a>
+      <div style="display:grid;gap:10px;margin-top:16px"><a class="btn" style="text-align:center;text-decoration:none" href="mailto:?subject=${encodeURIComponent('Código de recuperación de Gastos e Ingresos')}&body=${encodeURIComponent('Código de recuperación de la app Gastos e Ingresos:\n\n'+code+'\n\nNo lo compartas con nadie.')}">Enviármelo por correo</a>
       <button class="btn ghost" id="ccopy">Copiar</button><button class="btn ghost" id="cok">Ya lo he guardado</button></div>
       <p class="muted" style="font-size:13px">Quien tenga este código y tu copia de Drive podría leer tus datos: trátalo como una contraseña.</p>`);
     $('#ccopy',L).onclick=()=>navigator.clipboard?.writeText(code).then(()=>toast('Copiado'));$('#cok',L).onclick=()=>{closeLayer();viewAjustes()}};
-  $('#exp').onclick=()=>download(`cuentas-copia-${todayISO()}.json`,JSON.stringify({formato:'finanzas-v1',generado:new Date().toISOString(),config:S.data.config,movs:S.data.movs}),'application/json');
+  $('#exp').onclick=()=>download(`gastos e ingresos copia ${todayISO()}.json`,JSON.stringify({formato:'finanzas-v1',generado:new Date().toISOString(),config:S.data.config,movs:S.data.movs}),'application/json');
   $('#wipe').onclick=async()=>{if(!confirm('¿Borrar todos los datos y el PIN de este móvil?'))return;await idb.del('data');await idb.del('vault');location.reload()}}
 
 /* ============ arranque ============ */
